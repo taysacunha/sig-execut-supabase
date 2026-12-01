@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { normalizeDevTrackerSystem } from "@/lib/devTrackerSystem";
 
 export interface DevLogEntry {
   id: string;
@@ -43,7 +44,10 @@ export function useDevTrackerLog(enabled = true) {
         .order("occurred_on", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data as any) || [];
+      return ((data as unknown as DevLogEntry[]) || []).map((entry) => ({
+        ...entry,
+        system_name: normalizeDevTrackerSystem(entry.system_name),
+      }));
     },
   });
 
@@ -51,7 +55,10 @@ export function useDevTrackerLog(enabled = true) {
 
   const createEntry = useMutation({
     mutationFn: async (input: DevLogInput) => {
-      const { error } = await supabase.from("dev_tracker_log" as any).insert(input as any);
+      const { error } = await supabase.from("dev_tracker_log" as any).insert({
+        ...input,
+        system_name: normalizeDevTrackerSystem(input.system_name),
+      } as any);
       if (error) throw error;
     },
     onSuccess: invalidate,
@@ -61,7 +68,7 @@ export function useDevTrackerLog(enabled = true) {
     mutationFn: async ({ id, ...input }: DevLogInput & { id: string }) => {
       const { error } = await supabase
         .from("dev_tracker_log" as any)
-        .update(input as any)
+        .update({ ...input, system_name: normalizeDevTrackerSystem(input.system_name) } as any)
         .eq("id", id);
       if (error) throw error;
     },

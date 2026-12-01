@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Corrigir identificadores dos registros protegidos de /dev e prevenir variações de caixa; banco com zero inválidos, 221 registros e 1.736,5h preservadas, três testes aprovados, sem lançamento de horas.
+- [ ] Conferir emissão dos PDFs de /dev autenticado — sessão indisponível no Supabase externo; validação de dados não apresenta bloqueios.
+
 - [x] Adicionar “Em temporada” aos imóveis, validar salvamento/histórico, alinhar filtros e registrar horas em /dev (0,5h estimada).
 
 - [x] Implementar venda de 10 dias dividida em 5/5, relatórios, bloqueios e compatibilidade com folgas.
