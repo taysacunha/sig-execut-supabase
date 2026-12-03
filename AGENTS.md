@@ -22,3 +22,7 @@
 
 ## Vacation single period
 - 30-day single-period vacations use `ferias_ferias.periodo_unico`, enforced by a database trigger (30 days, no Q2, no sale, justified exception); null Q2 alone must never be read as a single period.
+
+## Vacation internal movements
+- Keep advance vacation debts separate from official accountant records; shared acquisition balances and database triggers prevent reusing enjoyed days.
+- Early-return credits and actual-gozo changes use permission-scoped atomic RPCs with expected-date and dependency validation; credit application and consumption are atomic to prevent double use, and official vacation dates stay unchanged.

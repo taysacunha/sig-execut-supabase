@@ -1,3 +1,5 @@
+import { AntecipacoesPanel } from "@/components/ferias/ferias/AntecipacoesPanel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState, useMemo } from "react";
 import { normalizeText } from "@/lib/textUtils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -112,6 +114,9 @@ const FeriasCreditos = () => {
   const deleteMutation = useMutation({
     mutationFn: async ({ credito, justificativa }: { credito: any; justificativa: string }) => {
       if (!justificativa.trim()) throw new Error("Justificativa é obrigatória");
+      const { data: retorno, error: retornoError } = await supabase.from("ferias_retornos_antecipados").select("id").eq("credito_id", credito.id).limit(1);
+      if (retornoError) throw retornoError;
+      if (retorno?.length) throw new Error("Este crédito está vinculado a um retorno antecipado. Use a aba Férias Antecipadas e Retornos para desfazer o movimento, preservando o histórico.");
       const { data: { user } } = await supabase.auth.getUser();
 
       // Nota de justificativa em module_audit_logs (o DELETE em si será registrado
@@ -156,6 +161,8 @@ const FeriasCreditos = () => {
         return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300"><Clock className="h-3 w-3 mr-1" />Disponível</Badge>;
       case "utilizado":
         return <Badge variant="secondary"><CheckCircle className="h-3 w-3 mr-1" />Utilizado</Badge>;
+      case "estornado":
+        return <Badge variant="secondary">Estornado</Badge>;
       case "pago":
         return <Badge variant="outline"><DollarSign className="h-3 w-3 mr-1" />Pago</Badge>;
       default:
@@ -168,13 +175,16 @@ const FeriasCreditos = () => {
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
           <CreditCard className="h-8 w-8" />
-          Créditos de Folga e Férias
+          Créditos e Débitos de Férias
         </h1>
         <p className="text-muted-foreground">
-          Controle interno de créditos gerados por remoção de folgas ou redução de férias
+          Controle interno de créditos gerados por remoção de folgas ou antecipação do retorno das férias
         </p>
       </div>
 
+      <Tabs defaultValue="creditos"><TabsList className="flex h-auto flex-wrap"><TabsTrigger value="creditos">Créditos</TabsTrigger><TabsTrigger value="antecipacoes">Férias Antecipadas e Retornos</TabsTrigger></TabsList>
+      <TabsContent value="antecipacoes"><AntecipacoesPanel /></TabsContent>
+      <TabsContent value="creditos" className="space-y-6">
       {/* Stats */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
@@ -351,6 +361,7 @@ const FeriasCreditos = () => {
         </CardContent>
       </Card>
 
+      </TabsContent></Tabs>
       {/* Smart consumption dialogs */}
       <UtilizarCreditoFolgaDialog
         open={!!consumeFolga}

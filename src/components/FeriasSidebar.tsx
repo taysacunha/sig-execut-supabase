@@ -38,7 +38,7 @@ const moduleMenuItems: MenuItem[] = [
   { title: "Aniversariantes", url: "/ferias/aniversariantes", icon: Cake },
   
   { title: "Relatórios", url: "/ferias/relatorios", icon: FileBarChart },
-  { title: "Créditos", url: "/ferias/creditos", icon: CreditCard },
+  { title: "Créditos / Débitos", url: "/ferias/creditos", icon: CreditCard },
   { title: "Configurações", url: "/ferias/configuracoes", icon: Settings },
   { title: "Perfil", url: "/ferias/perfil", icon: UserCircle },
   { title: "Ajuda", url: "/ferias/ajuda", icon: HelpCircle },

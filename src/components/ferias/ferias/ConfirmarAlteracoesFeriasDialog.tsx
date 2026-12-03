@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +49,7 @@ export function ConfirmarAlteracoesFeriasDialog({
 
         <ScrollArea className="flex-1 min-h-0 pr-3">
           <div className="space-y-4">
+            {(diff.periodosMudaram || diff.rows.some(r => /período|data|gozo/i.test(r.label))) && <Alert><AlertDescription>Editar datas por este formulário não gera crédito de férias. Se o colaborador retornará antes e guardará os dias para gozo futuro, cancele esta edição e use “Antecipar Retorno das Férias” na coluna Ações.</AlertDescription></Alert>}
             {diff.rows.length > 0 && (
               <div className="rounded-md border divide-y">
                 {diff.rows.map((row) => (

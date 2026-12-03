@@ -1,3 +1,5 @@
+import { useFeriasAntecipacoes, useFeriasRetornos } from "@/hooks/ferias/useFeriasAntecipacoes";
+import { diasGozoInterno, saldoComAntecipacoes, totalAntecipado } from "@/lib/feriasAntecipacoes";
 import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +48,8 @@ interface PeriodoAquisitivo {
   diasGozados: number;
   diasVendidos: number;
   diasQuitados: number;
+  diasAntecipados: number;
+  diasReservados: number;
   saldo: number;
   status: "quitado" | "parcial" | "pendente" | "a_vencer" | "vencido";
   quitacaoManualId?: string;
@@ -53,18 +57,6 @@ interface PeriodoAquisitivo {
 
 // ========== Helpers ==========
 
-function calcDiasGozo(ferias: any): number {
-  let dias = 0;
-  if (ferias.quinzena1_inicio && ferias.quinzena1_fim) {
-    dias += differenceInDays(parseISO(ferias.quinzena1_fim), parseISO(ferias.quinzena1_inicio)) + 1;
-  }
-  if (ferias.quinzena2_inicio && ferias.quinzena2_fim) {
-    dias += differenceInDays(parseISO(ferias.quinzena2_fim), parseISO(ferias.quinzena2_inicio)) + 1;
-  }
-  const vendidos = ferias.dias_vendidos || 0;
-  dias -= vendidos;
-  return Math.max(0, dias);
-}
 
 function buildPeriodosAquisitivos(
   colaboradores: any[],
@@ -72,6 +64,8 @@ function buildPeriodosAquisitivos(
   gozoPeriodos: any[],
   quitacoes: any[],
   today: Date,
+  antecipacoes: Array<{colaborador_id: string; periodo_inicio: string; dias: number; status: string}>,
+  retornos: Array<{dias: number; status: string; ferias: {colaborador_id: string; periodo_aquisitivo_inicio: string | null} | null}>,
 ): PeriodoAquisitivo[] {
   const result: PeriodoAquisitivo[] = [];
 
@@ -116,11 +110,11 @@ function buildPeriodosAquisitivos(
       let diasVendidos = 0;
 
       for (const f of colabFerias) {
-        const periodos = gozoMap[f.id];
+        const periodos = gozoMap[f.id]?.filter(p => p.tipo === "gozo_diferente");
         if (periodos && periodos.length > 0) {
           diasGozados += periodos.reduce((sum: number, p: any) => sum + (p.dias || 0), 0);
         } else {
-          diasGozados += calcDiasGozo(f);
+          diasGozados += diasGozoInterno(f);
         }
         diasVendidos += f.dias_vendidos || 0;
       }
@@ -128,7 +122,9 @@ function buildPeriodosAquisitivos(
       const quitacao = quitMap[`${colab.id}-${periodoInicioStr}`];
       const diasQuitados = quitacao?.dias_quitados || 0;
 
-      const saldo = 30 - diasGozados - diasVendidos - diasQuitados;
+      const diasAntecipados = totalAntecipado(antecipacoes, colab.id, periodoInicioStr);
+      const diasReservados = retornos.filter(r => r.status === "ativo" && r.ferias?.colaborador_id === colab.id && r.ferias?.periodo_aquisitivo_inicio === periodoInicioStr).reduce((s, r) => s + r.dias, 0);
+      const saldo = saldoComAntecipacoes(30, diasGozados, diasVendidos, diasQuitados, diasAntecipados + diasReservados);
 
       const diasParaVencer = differenceInDays(concessivoFim, today);
 
@@ -142,7 +138,7 @@ function buildPeriodosAquisitivos(
       } else if (diasParaVencer <= 60 && diasParaVencer > 0 && saldo > 0) {
         // parcial but about to expire — still a_vencer
         status = "a_vencer";
-      } else if (diasGozados > 0 || diasVendidos > 0 || diasQuitados > 0) {
+      } else if (diasGozados > 0 || diasVendidos > 0 || diasQuitados > 0 || diasAntecipados > 0) {
         status = "parcial";
       } else {
         status = "pendente";
@@ -162,6 +158,8 @@ function buildPeriodosAquisitivos(
         diasGozados: Math.min(diasGozados, 30),
         diasVendidos: Math.min(diasVendidos, 30),
         diasQuitados,
+        diasAntecipados,
+        diasReservados,
         saldo: Math.max(saldo, 0),
         status,
         quitacaoManualId: quitacao?.id,
@@ -183,6 +181,8 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.R
 // ========== Component ==========
 
 export function PeriodosAquisitivosTab() {
+  const { data: antecipacoes = [] } = useFeriasAntecipacoes();
+  const { data: retornos = [] } = useFeriasRetornos();
   const today = new Date();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
@@ -215,7 +215,7 @@ export function PeriodosAquisitivosTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ferias_ferias")
-        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, vender_dias, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim")
+        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, vender_dias, q2_cancelado, periodo_unico, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim")
         .neq("status", "cancelada")
         .range(0, 5000);
       if (error) throw error;
@@ -231,7 +231,7 @@ export function PeriodosAquisitivosTab() {
       if (feriasIds.length === 0) return [];
       const { data, error } = await supabase
         .from("ferias_gozo_periodos" as any)
-        .select("id, ferias_id, numero, dias, data_inicio, data_fim, referencia_periodo")
+        .select("id, ferias_id, tipo, numero, dias, data_inicio, data_fim, referencia_periodo")
         .in("ferias_id", feriasIds);
       if (error) throw error;
       return (data as any[]) || [];
@@ -261,8 +261,8 @@ export function PeriodosAquisitivosTab() {
 
   const periodos = useMemo(() => {
     if (colaboradores.length === 0) return [];
-    return buildPeriodosAquisitivos(colaboradores, feriasRecords, gozoPeriodos, quitacoes, today);
-  }, [colaboradores, feriasRecords, gozoPeriodos, quitacoes]);
+    return buildPeriodosAquisitivos(colaboradores, feriasRecords, gozoPeriodos, quitacoes, today, antecipacoes, retornos);
+  }, [colaboradores, feriasRecords, gozoPeriodos, quitacoes, antecipacoes, retornos]);
 
   const yearOptions = useMemo(() => {
     const years = new Set<number>();
@@ -471,8 +471,8 @@ export function PeriodosAquisitivosTab() {
     pdf.text(filterInfo, pageWidth / 2, 17, { align: "center" });
 
     let yPos = 23;
-    const colWidths = [55, 30, 40, 40, 15, 15, 15, 15, 20];
-    const headers = ["Colaborador", "Setor", "Per. Aquisitivo", "Per. Concessivo", "Dir.", "Goz.", "Vend.", "Saldo", "Status"];
+    const colWidths = [50, 25, 38, 38, 12, 12, 12, 14, 14, 20];
+    const headers = ["Colaborador", "Setor", "Per. Aquisitivo", "Per. Concessivo", "Dir.", "Goz.", "Vend.", "Antec.", "Saldo", "Status"];
 
     const drawHeader = () => {
       pdf.setFillColor(220, 220, 220);
@@ -524,8 +524,10 @@ export function PeriodosAquisitivosTab() {
       xPos += colWidths[5];
       pdf.text(String(p.diasVendidos), xPos + 1, yPos);
       xPos += colWidths[6];
-      pdf.text(String(p.saldo), xPos + 1, yPos);
+      pdf.text(String(p.diasAntecipados), xPos + 1, yPos);
       xPos += colWidths[7];
+      pdf.text(String(p.saldo), xPos + 1, yPos);
+      xPos += colWidths[8];
       pdf.text(statusConfig[p.status]?.label || p.status, xPos + 1, yPos);
 
       yPos += 5;
@@ -583,7 +585,8 @@ export function PeriodosAquisitivosTab() {
             ) : "—"}
           </TableCell>
           <TableCell className="text-center">{p.diasVendidos > 0 ? p.diasVendidos : "—"}</TableCell>
-          <TableCell className="text-center font-bold">{p.saldo}</TableCell>
+          <TableCell className="text-center">{p.diasAntecipados || "—"}</TableCell>
+          <TableCell className="text-center font-bold">{p.saldo}{p.diasReservados > 0 && <p className="text-xs font-normal text-muted-foreground">{p.diasReservados}d reservados como crédito</p>}</TableCell>
           <TableCell>
             <Badge variant="outline" className={`${st.color} gap-1`}>
               {st.icon}{st.label}
@@ -646,6 +649,7 @@ export function PeriodosAquisitivosTab() {
         <TableHead className="text-center">Direito</TableHead>
         <TableHead className="text-center">Gozados</TableHead>
         <TableHead className="text-center">Vendidos</TableHead>
+        <TableHead className="text-center">Antecipados</TableHead>
         <TableHead className="text-center cursor-pointer select-none" onClick={() => handleSort("saldo")}>
           Saldo <ArrowUpDown className="inline h-3 w-3 ml-1" />
         </TableHead>

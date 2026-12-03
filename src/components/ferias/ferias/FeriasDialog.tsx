@@ -1,3 +1,5 @@
+import { useFeriasAntecipacoes, useFeriasRetornos } from "@/hooks/ferias/useFeriasAntecipacoes";
+import { diasGozoInterno, totalAntecipado } from "@/lib/feriasAntecipacoes";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { ExcecaoPeriodosSection, type GozoPeriodo } from "./ExcecaoPeriodosSection";
@@ -238,6 +240,8 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   });
 
   // Fetch available credits for selected collaborator
+  const { data: antecipacoes = [] } = useFeriasAntecipacoes();
+  const { data: retornos = [] } = useFeriasRetornos();
   const { data: creditosDisponiveis = [] } = useQuery({
     queryKey: ["ferias-creditos-dialog", selectedColabId],
     queryFn: async () => {
@@ -1230,7 +1234,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ferias_ferias")
-        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim")
+        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim, q2_cancelado, periodo_unico")
         .eq("colaborador_id", selectedColabId!)
         .neq("status", "cancelada");
       if (error) throw error;
@@ -1282,22 +1286,16 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
 
       let diasUsados = 0;
       for (const f of linked) {
-        let dias = 0;
-        if (f.quinzena1_inicio && f.quinzena1_fim) {
-          dias += differenceInDays(parseISO(f.quinzena1_fim), parseISO(f.quinzena1_inicio)) + 1;
-        }
-        if (f.quinzena2_inicio && f.quinzena2_fim) {
-          dias += differenceInDays(parseISO(f.quinzena2_fim), parseISO(f.quinzena2_inicio)) + 1;
-        }
-        dias -= (f.dias_vendidos || 0);
-        diasUsados += Math.max(0, dias) + (f.dias_vendidos || 0);
+        diasUsados += diasGozoInterno(f) + (f.dias_vendidos || 0);
       }
 
       // Add manual quitações
       const quit = colabQuitacoes.find((q: any) => q.periodo_inicio === inicioStr);
       if (quit) diasUsados += (quit as any).dias_quitados || 0;
 
-      const saldo = Math.max(0, 30 - diasUsados);
+      const diasAntecipados = totalAntecipado(antecipacoes, selectedColabId, inicioStr);
+      const diasReservados = retornos.filter(r => r.status === "ativo" && r.ferias?.colaborador_id === selectedColabId && r.ferias?.periodo_aquisitivo_inicio === inicioStr).reduce((s, r) => s + r.dias, 0);
+      const saldo = Math.max(0, 30 - diasUsados - diasAntecipados - diasReservados);
       const inicioFmt = format(pInicio, "dd/MM/yyyy");
       const fimFmt = format(pFim, "dd/MM/yyyy");
       const statusLabel = saldo === 0 ? "✓ Quitado" : concessivoFim <= today ? `⚠ Vencido (${saldo}d)` : `${saldo}d disponíveis`;
@@ -1310,7 +1308,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       });
     }
     return result;
-  }, [selectedColab, colabAllFerias, colabQuitacoes, ferias]);
+  }, [selectedColab, colabAllFerias, colabQuitacoes, ferias, antecipacoes, retornos, selectedColabId]);
 
   // Auto-select period when collaborator or q1 changes
   useEffect(() => {
@@ -1538,8 +1536,8 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
           quinzena2_inicio: null, quinzena2_fim: null,
           q2_cancelado: false, q2_cancelamento_motivo: null, q2_cancelamento_justificativa: null,
           q2_cancelado_em: null, q2_cancelado_por: null,
-          gozo_diferente: false, gozo_flexivel: false, distribuicao_tipo: null,
-          gozo_quinzena1_inicio: null, gozo_quinzena1_fim: null, gozo_quinzena2_inicio: null, gozo_quinzena2_fim: null,
+          gozo_diferente: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_diferente : false, gozo_flexivel: false, distribuicao_tipo: null,
+          gozo_quinzena1_inicio: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_quinzena1_inicio : null, gozo_quinzena1_fim: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_quinzena1_fim : null, gozo_quinzena2_inicio: null, gozo_quinzena2_fim: null,
           vender_dias: false, dias_vendidos: null, quinzena_venda: null, dias_vendidos_q1: null, dias_vendidos_q2: null,
           is_excecao: true, excecao_motivo: "periodo_unico_30", excecao_justificativa: periodoUnicoJustificativa.trim(),
         });
@@ -1997,6 +1995,9 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                 </Alert>
               )}
 
+              {selectedColabId && antecipacoes.some(a => a.colaborador_id === selectedColabId && a.status === "ativo") && (
+                <Alert><AlertTitle>Férias antecipadas — débito interno</AlertTitle><AlertDescription className="space-y-2">{antecipacoes.filter(a => a.colaborador_id === selectedColabId && a.status === "ativo").map(a => <p key={a.id}>{a.dias} dia(s) já gozados: {format(parseISO(a.data_inicio), "dd/MM/yyyy")} a {format(parseISO(a.data_fim), "dd/MM/yyyy")}. Período aquisitivo: {format(parseISO(a.periodo_inicio), "dd/MM/yyyy")}. Não geram crédito; ajuste o gozo interno restante na seção de Exceções, preservando as datas oficiais do contador.</p>)}</AlertDescription></Alert>
+              )}
               {selectedColabId && creditosDisponiveis.length > 0 && (
                 <Alert className="border-amber-500/30 bg-amber-50 dark:bg-amber-950/20">
                   <Info className="h-4 w-4" />

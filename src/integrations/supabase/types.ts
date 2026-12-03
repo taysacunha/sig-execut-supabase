@@ -3064,6 +3064,63 @@ export type Database = {
           },
         ]
       }
+      ferias_antecipacoes: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          created_by: string | null
+          data_fim: string
+          data_inicio: string
+          dias: number
+          estorno_justificativa: string | null
+          id: string
+          justificativa: string
+          periodo_fim: string
+          periodo_inicio: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          created_by?: string | null
+          data_fim: string
+          data_inicio: string
+          dias: number
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa: string
+          periodo_fim: string
+          periodo_inicio: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_fim?: string
+          data_inicio?: string
+          dias?: number
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa?: string
+          periodo_fim?: string
+          periodo_inicio?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ferias_antecipacoes_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ferias_audit_logs: {
         Row: {
           action: string
@@ -4091,6 +4148,77 @@ export type Database = {
           quinzena?: number
         }
         Relationships: []
+      }
+      ferias_retornos_antecipados: {
+        Row: {
+          campo: string
+          created_at: string
+          created_by: string | null
+          credito_id: string
+          dias: number
+          ferias_id: string
+          fim_anterior: string
+          fim_novo: string
+          gozo_id: string | null
+          id: string
+          justificativa: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campo: string
+          created_at?: string
+          created_by?: string | null
+          credito_id: string
+          dias: number
+          ferias_id: string
+          fim_anterior: string
+          fim_novo: string
+          gozo_id?: string | null
+          id?: string
+          justificativa: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          campo?: string
+          created_at?: string
+          created_by?: string | null
+          credito_id?: string
+          dias?: number
+          ferias_id?: string
+          fim_anterior?: string
+          fim_novo?: string
+          gozo_id?: string | null
+          id?: string
+          justificativa?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ferias_retornos_antecipados_credito_id_fkey"
+            columns: ["credito_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_folgas_creditos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ferias_retornos_antecipados_ferias_id_fkey"
+            columns: ["ferias_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_ferias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ferias_retornos_antecipados_gozo_id_fkey"
+            columns: ["gozo_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_gozo_periodos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ferias_setor_chefes: {
         Row: {
@@ -5581,6 +5709,31 @@ export type Database = {
           proprietario_id: string
           proprietario_nome: string
         }[]
+      }
+      ferias_antecipar_retorno: {
+        Args: {
+          p_dias: number
+          p_ferias_id: string
+          p_fim_esperado: string
+          p_justificativa: string
+        }
+        Returns: string
+      }
+      ferias_desfazer_retorno: {
+        Args: { p_id: string; p_justificativa: string }
+        Returns: undefined
+      }
+      ferias_retorno_previa: { Args: { p_ferias_id: string }; Returns: Json }
+      ferias_usar_creditos: {
+        Args: {
+          p_acao: string
+          p_destino?: string
+          p_dias_esperados?: number
+          p_ids: string[]
+          p_inicio?: string
+          p_quinzena?: number
+        }
+        Returns: string
       }
       get_broker_performance: {
         Args: { end_date: string; start_date: string }

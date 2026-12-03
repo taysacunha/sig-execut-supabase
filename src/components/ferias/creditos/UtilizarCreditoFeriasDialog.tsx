@@ -72,7 +72,7 @@ export function UtilizarCreditoFeriasDialog({ open, onOpenChange, credito, allCr
       const { data, error } = await supabase
         .from("ferias_ferias")
         .select("id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, status, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim")
-        .eq("colaborador_id", colabId!)
+        .eq("colaborador_id", colabId || "")
         .in("status", ["pendente", "aprovada", "ativa", "em_gozo_q1", "q1_concluida", "em_gozo_q2", "em_gozo", "concluida"])
         .order("quinzena1_inicio");
       if (error) throw error;
@@ -156,67 +156,19 @@ export function UtilizarCreditoFeriasDialog({ open, onOpenChange, credito, allCr
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (totalDias === 0) throw new Error("Selecione ao menos um crédito");
+      if (totalDias === 0 || !colabId) throw new Error("Selecione ao menos um crédito");
       if (!actionType) throw new Error("Selecione uma ação");
-
-      let referencia = "";
-
-      if (actionType === "criar_novo") {
-        // Create new ferias period of totalDias days starting at novoInicio
-        if (!novoInicio) throw new Error("Informe a data de início");
-        const inicio = novoInicio;
-        const fim = format(addDays(parseISO(novoInicio), totalDias - 1), "yyyy-MM-dd");
-        const { error } = await supabase
-          .from("ferias_ferias")
-          .insert({
-            colaborador_id: colabId,
-            quinzena1_inicio: inicio,
-            quinzena1_fim: fim,
-            is_excecao: true,
-            excecao_motivo: "credito_ferias",
-            excecao_justificativa: `Período extra de ${totalDias} dia(s) gerado por créditos de férias`,
-            origem: "credito",
-            status: "aprovada",
-          });
-        if (error) throw error;
-        referencia = `Período extra: ${inicio} a ${fim}`;
-      } else if (actionType === "estender") {
-        // Extend the data_fim of the chosen period by totalDias
-        if (!targetFeriasId) throw new Error("Selecione um período");
-        const target = remainingPeriodos.find(p => `${p.feriasId}-${p.quinzena}` === targetFeriasId);
-        if (!target) throw new Error("Período inválido");
-        const f = feriasExistentes.find(x => x.id === target.feriasId)!;
-        const novoFim = format(addDays(parseISO(target.fimAtual), totalDias), "yyyy-MM-dd");
-
-        const updateData: Record<string, any> = {};
-        if (target.quinzena === 1) {
-          if (f.gozo_diferente) updateData.gozo_quinzena1_fim = novoFim;
-          else updateData.quinzena1_fim = novoFim;
-        } else {
-          if (f.gozo_diferente) updateData.gozo_quinzena2_fim = novoFim;
-          else updateData.quinzena2_fim = novoFim;
-        }
-        updateData.is_excecao = true;
-        updateData.excecao_motivo = "credito_ferias_extensao";
-
-        const { error } = await supabase
-          .from("ferias_ferias")
-          .update(updateData as any)
-          .eq("id", target.feriasId);
-        if (error) throw error;
-        referencia = `Extensão de período (${target.label}) em ${totalDias} dia(s)`;
-      }
-
-      // Mark all selected credits as used
-      const { error: credErr } = await supabase
-        .from("ferias_folgas_creditos")
-        .update({
-          status: "utilizado",
-          utilizado_em: new Date().toISOString().split("T")[0],
-          utilizado_referencia: referencia,
-        })
-        .in("id", selectedCreditIds);
-      if (credErr) throw credErr;
+      const target = remainingPeriodos.find(p => `${p.feriasId}-${p.quinzena}` === targetFeriasId);
+      if (actionType === "estender" && !target) throw new Error("Selecione o período de destino");
+      if (actionType === "criar_novo" && !novoInicio) throw new Error("Informe a data de início");
+      const { error } = await supabase.rpc("ferias_usar_creditos", {
+        p_ids: selectedCreditIds,
+        p_acao: actionType,
+        p_dias_esperados: totalDias,
+        ...(novoInicio ? { p_inicio: novoInicio } : {}),
+        ...(target ? { p_destino: target.feriasId, p_quinzena: target.quinzena } : {}),
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Crédito de férias aplicado com sucesso!");

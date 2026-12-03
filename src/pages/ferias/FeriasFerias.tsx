@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import { FeriasDialog } from "@/components/ferias/ferias/FeriasDialog";
 import { FeriasViewDialog } from "@/components/ferias/ferias/FeriasViewDialog";
 import { GeradorFeriasDialog } from "@/components/ferias/gerador/GeradorFeriasDialog";
+import { AntecipacaoFeriasDialog } from "@/components/ferias/ferias/AntecipacaoFeriasDialog";
 import { ReducaoFeriasDialog } from "@/components/ferias/ferias/ReducaoFeriasDialog";
 import { FormularioAnualDialog } from "@/components/ferias/formulario/FormularioAnualDialog";
 import { FormularioAnualViewDialog } from "@/components/ferias/formulario/FormularioAnualViewDialog";
@@ -183,6 +184,7 @@ export default function FeriasFerias() {
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [geradorDialogOpen, setGeradorDialogOpen] = useState(false);
   const [selectedFerias, setSelectedFerias] = useState<FeriasRecord | null>(null);
+  const [antecipacaoDialogOpen, setAntecipacaoDialogOpen] = useState(false);
   const [reducaoDialogOpen, setReducaoDialogOpen] = useState(false);
   const [reducaoFerias, setReducaoFerias] = useState<FeriasRecord | null>(null);
 
@@ -947,6 +949,7 @@ export default function FeriasFerias() {
           <div className="flex flex-wrap gap-2 justify-end">
             {canEditFerias && (
               <>
+                <Button variant="outline" className="gap-2" onClick={() => setAntecipacaoDialogOpen(true)}><CalendarMinus className="h-4 w-4" />Lançar Férias Antecipadas</Button>
                 <Button onClick={() => setGeradorDialogOpen(true)} className="gap-2"><Wand2 className="h-4 w-4" />Gerar Férias</Button>
                 <Button onClick={() => { setSelectedFerias(null); setDialogOpen(true); }} variant="outline" className="gap-2"><Plus className="h-4 w-4" />Cadastro Manual</Button>
                 <Button onClick={() => { setSelectedFormulario(null); setFormDialogOpen(true); }} variant="outline" className="gap-2"><FileText className="h-4 w-4" />Novo Formulário</Button>
@@ -1160,7 +1163,7 @@ export default function FeriasFerias() {
                                 <>
                                   <Button variant="ghost" size="sm" onClick={() => { setSelectedFerias(f); setDialogOpen(true); }}><Edit className="h-4 w-4" /></Button>
                                   {f.status !== "concluida" && f.status !== "cancelada" && (
-                                    <Button variant="ghost" size="sm" title="Reduzir dias" onClick={() => { setReducaoFerias(f); setReducaoDialogOpen(true); }}><CalendarMinus className="h-4 w-4 text-warning" /></Button>
+                                    <Button variant="ghost" size="sm" title="Antecipar Retorno das Férias" aria-label="Antecipar Retorno das Férias" onClick={() => { setReducaoFerias(f); setReducaoDialogOpen(true); }}><CalendarMinus className="h-4 w-4 text-warning" /></Button>
                                   )}
                                   <Button
                                     variant="ghost"
@@ -1653,6 +1656,7 @@ export default function FeriasFerias() {
       <FeriasDialog open={dialogOpen} onOpenChange={setDialogOpen} ferias={selectedFerias} anoReferencia={parseInt(anoFilter)} onSuccess={() => { queryClient.invalidateQueries({ queryKey: ["ferias-ferias"] }); queryClient.invalidateQueries({ queryKey: ["ferias-gozo-periodos-table"] }); queryClient.invalidateQueries({ queryKey: ["ferias-colaboradores-com-ferias"] }); setSelectedFerias(null); setDialogOpen(false); }} />
       <FeriasViewDialog open={viewDialogOpen} onOpenChange={setViewDialogOpen} ferias={selectedFerias} />
       <GeradorFeriasDialog open={geradorDialogOpen} onOpenChange={setGeradorDialogOpen} anoReferencia={parseInt(anoFilter)} onSuccess={() => { queryClient.invalidateQueries({ queryKey: ["ferias-ferias"] }); queryClient.invalidateQueries({ queryKey: ["ferias-formularios"] }); }} />
+      <AntecipacaoFeriasDialog open={antecipacaoDialogOpen} onOpenChange={setAntecipacaoDialogOpen} />
       <ReducaoFeriasDialog open={reducaoDialogOpen} onOpenChange={setReducaoDialogOpen} ferias={reducaoFerias} colaboradorNome={reducaoFerias?.colaborador?.nome || ""} onSuccess={() => queryClient.invalidateQueries({ queryKey: ["ferias-ferias"] })} />
       <FormularioAnualDialog open={formDialogOpen} onOpenChange={setFormDialogOpen} formulario={selectedFormulario} anoReferencia={parseInt(formAnoFilter)} onSuccess={() => { queryClient.invalidateQueries({ queryKey: ["ferias-formularios"] }); queryClient.invalidateQueries({ queryKey: ["ferias-colaboradores-com-formulario"] }); setFormDialogOpen(false); }} />
       <FormularioAnualViewDialog open={formViewDialogOpen} onOpenChange={setFormViewDialogOpen} formulario={selectedFormulario} />

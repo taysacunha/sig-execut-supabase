@@ -41,3 +41,9 @@
 - [x] Permitir filtrar e justificar possíveis duplicidades no Calendário de Despesas.
 - [x] Gerar e validar os encargos sem valor do Fiat 500 OFA 7777 no calendário anual.
 - [x] Validar a entrega completa e registrá-la no histórico `/dev`.
+
+- [x] Implementar retorno antecipado com confirmação e crédito atômico.
+- [x] Implementar férias antecipadas internas, edição/estorno, central e saldo aquisitivo protegido.
+- [x] Validar regras (38 testes, verificações SQL e diálogos em desktop/celular), registrar entrega em /dev (9h estimadas) e salvar alterações.
+
+- [ ] Conferir os dois fluxos de férias com usuário conectado — Supabase externo não permite disponibilizar sessão de teste; diálogos isolados e verificações transacionais foram validados.
