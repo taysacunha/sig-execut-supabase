@@ -47,6 +47,7 @@ import { ReducaoFeriasDialog } from "@/components/ferias/ferias/ReducaoFeriasDia
 import { FormularioAnualDialog } from "@/components/ferias/formulario/FormularioAnualDialog";
 import { FormularioAnualViewDialog } from "@/components/ferias/formulario/FormularioAnualViewDialog";
 import { FormularioPDFGenerator } from "@/components/ferias/relatorios/FormularioPDFGenerator";
+import { FormularioDadosPDFButton } from "@/components/ferias/relatorios/FormularioDadosPDFButton";
 import { PeriodosAquisitivosTab } from "@/components/ferias/ferias/PeriodosAquisitivosTab";
 import { PremiacaoDialog } from "@/components/ferias/ferias/PremiacaoDialog";
 import {
@@ -1319,6 +1320,12 @@ export default function FeriasFerias() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <CardContent className="pt-0 space-y-4">
+                  <FormularioDadosPDFButton
+                    formularios={filteredFormularios}
+                    ano={Number(formAnoFilter)}
+                    disabled={formLoading}
+                    filtros={`Busca: ${formSearchTerm || "Todos"}`}
+                  />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="relative"><Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Buscar colaborador..." value={formSearchTerm} onChange={(e) => setFormSearchTerm(e.target.value)} className="pl-10" /></div>
                     <Select value={formAnoFilter} onValueChange={setFormAnoFilter}><SelectTrigger><SelectValue placeholder="Ano" /></SelectTrigger><SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent></Select>

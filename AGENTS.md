@@ -26,3 +26,6 @@
 ## Vacation internal movements
 - Keep advance vacation debts separate from official accountant records; shared acquisition balances and database triggers prevent reusing enjoyed days.
 - Early-return credits and actual-gozo changes use permission-scoped atomic RPCs with expected-date and dependency validation; credit application and consumption are atomic to prevent double use, and official vacation dates stay unchanged.
+
+## Annual vacation preference reports
+- Use the shared filled-data PDF exporter in both annual-form entry points with the full filtered dataset, not paginated rows; export stored dates and sale requests without inferring effective vacation dates or completed sales.

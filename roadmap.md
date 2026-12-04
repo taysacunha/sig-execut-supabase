@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Implementar PDF em grade dos dados preenchidos dos formulários anuais, respeitando filtros e datas cadastradas.
+- [x] Validar relatório e paginação (3 testes, 6 páginas conferidas sem cortes/sobreposições); registrar entrega em /dev (2h estimadas).
+- [ ] Conferir emissão pelo botão com usuário conectado — sessão do Supabase externo indisponível.
+
 - [x] Corrigir identificadores dos registros protegidos de /dev e prevenir variações de caixa; banco com zero inválidos, 221 registros e 1.736,5h preservadas, três testes aprovados, sem lançamento de horas.
 - [ ] Conferir emissão dos PDFs de /dev autenticado — sessão indisponível no Supabase externo; validação de dados não apresenta bloqueios.
 

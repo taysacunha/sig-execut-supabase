@@ -31,6 +31,7 @@ import { useSystemAccess } from "@/hooks/useSystemAccess";
 import { useUserRole } from "@/hooks/useUserRole";
 import { FormularioAnualDialog } from "@/components/ferias/formulario/FormularioAnualDialog";
 import { FormularioAnualViewDialog } from "@/components/ferias/formulario/FormularioAnualViewDialog";
+import { FormularioDadosPDFButton } from "@/components/ferias/relatorios/FormularioDadosPDFButton";
 
 interface FormularioAnual {
   id: string;
@@ -214,7 +215,7 @@ export default function FeriasFormularioAnual() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-wrap justify-between items-start gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
             <FileText className="h-8 w-8 text-primary" />
@@ -224,12 +225,20 @@ export default function FeriasFormularioAnual() {
             Preferências de férias para o ano de {anoFilter}
           </p>
         </div>
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <FormularioDadosPDFButton
+            formularios={filteredFormularios}
+            ano={Number(anoFilter)}
+            disabled={isLoading}
+            filtros={`Busca: ${searchTerm || "Todos"} | Setor: ${setores.find(s => s.id === setorFilter)?.nome || "Todos"} | Status: ${statusConfig[statusFilter]?.label || "Todos"}`}
+          />
         {canEditFerias && (
           <Button onClick={handleNew} className="gap-2">
             <Plus className="h-4 w-4" />
             Novo Formulário
           </Button>
         )}
+        </div>
       </div>
 
       {/* Stats */}
