@@ -2424,6 +2424,541 @@ export type Database = {
         }
         Relationships: []
       }
+      escala_trabalho_alocacoes: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          created_by: string | null
+          credito_snapshot_minutos: number
+          debito_snapshot_minutos: number
+          dia: string
+          grupo_dia_id: string | null
+          grupo_nome_snapshot: string | null
+          id: string
+          justificativa: string | null
+          lider_snapshot: boolean
+          minutos_previstos_snapshot: number
+          minutos_trabalhados: number | null
+          nome_snapshot: string
+          presenca: string
+          presenca_confirmada_em: string | null
+          presenca_confirmada_por: string | null
+          sabado_id: string
+          saldo_snapshot_minutos: number | null
+          setor_snapshot: string | null
+          snapshot_em: string
+          status: string
+          unidade_cadastro_snapshot: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          created_by?: string | null
+          credito_snapshot_minutos: number
+          debito_snapshot_minutos: number
+          dia: string
+          grupo_dia_id?: string | null
+          grupo_nome_snapshot?: string | null
+          id?: string
+          justificativa?: string | null
+          lider_snapshot?: boolean
+          minutos_previstos_snapshot: number
+          minutos_trabalhados?: number | null
+          nome_snapshot: string
+          presenca?: string
+          presenca_confirmada_em?: string | null
+          presenca_confirmada_por?: string | null
+          sabado_id: string
+          saldo_snapshot_minutos?: never
+          setor_snapshot?: string | null
+          snapshot_em?: string
+          status?: string
+          unidade_cadastro_snapshot?: string | null
+          updated_at?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          created_by?: string | null
+          credito_snapshot_minutos?: number
+          debito_snapshot_minutos?: number
+          dia?: string
+          grupo_dia_id?: string | null
+          grupo_nome_snapshot?: string | null
+          id?: string
+          justificativa?: string | null
+          lider_snapshot?: boolean
+          minutos_previstos_snapshot?: number
+          minutos_trabalhados?: number | null
+          nome_snapshot?: string
+          presenca?: string
+          presenca_confirmada_em?: string | null
+          presenca_confirmada_por?: string | null
+          sabado_id?: string
+          saldo_snapshot_minutos?: never
+          setor_snapshot?: string | null
+          snapshot_em?: string
+          status?: string
+          unidade_cadastro_snapshot?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_alocacoes_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_alocacoes_grupo_dia_id_sabado_id_dia_fkey"
+            columns: ["grupo_dia_id", "sabado_id", "dia"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_grupos_dia"
+            referencedColumns: ["id", "sabado_id", "dia"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_alocacoes_sabado_id_dia_fkey"
+            columns: ["sabado_id", "dia"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_sabados"
+            referencedColumns: ["id", "dia"]
+          },
+        ]
+      }
+      escala_trabalho_auditoria: {
+        Row: {
+          acao: string
+          created_at: string
+          dados_anteriores: Json | null
+          dados_novos: Json | null
+          id: string
+          registro_id: string
+          tabela: string
+          usuario_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          registro_id: string
+          tabela: string
+          usuario_id?: string | null
+        }
+        Update: {
+          acao?: string
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          registro_id?: string
+          tabela?: string
+          usuario_id?: string | null
+        }
+        Relationships: []
+      }
+      escala_trabalho_baixas: {
+        Row: {
+          chave_operacao: string
+          created_at: string
+          created_by: string | null
+          dia: string
+          estorno_justificativa: string | null
+          id: string
+          justificativa: string
+          minutos: number
+          motivo: string
+          origem_id: string
+          quitacao_id: string | null
+          status: string
+          tipo: string
+          updated_at: string
+          valor_hora: number | null
+          valor_total: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave_operacao: string
+          created_at?: string
+          created_by?: string | null
+          dia: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa: string
+          minutos: number
+          motivo: string
+          origem_id: string
+          quitacao_id?: string | null
+          status?: string
+          tipo: string
+          updated_at?: string
+          valor_hora?: number | null
+          valor_total?: never
+        }
+        Update: {
+          chave_operacao?: string
+          created_at?: string
+          created_by?: string | null
+          dia?: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa?: string
+          minutos?: number
+          motivo?: string
+          origem_id?: string
+          quitacao_id?: string | null
+          status?: string
+          tipo?: string
+          updated_at?: string
+          valor_hora?: number | null
+          valor_total?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_baixas_origem_id_fkey"
+            columns: ["origem_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_horas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_baixas_quitacao_id_fkey"
+            columns: ["quitacao_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_quitacoes_he"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      escala_trabalho_grupo_membros: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          created_by: string | null
+          grupo_id: string
+          id: string
+          is_lider: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          created_by?: string | null
+          grupo_id: string
+          id?: string
+          is_lider?: boolean
+          updated_at?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          created_by?: string | null
+          grupo_id?: string
+          id?: string
+          is_lider?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_grupo_membros_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_grupo_membros_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_grupos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      escala_trabalho_grupos: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          created_by: string | null
+          descricao: string | null
+          id: string
+          nome: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          descricao?: string | null
+          id?: string
+          nome: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          descricao?: string | null
+          id?: string
+          nome?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      escala_trabalho_grupos_dia: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dia: string
+          grupo_id: string
+          id: string
+          justificativa: string | null
+          nome_snapshot: string
+          sabado_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dia: string
+          grupo_id: string
+          id?: string
+          justificativa?: string | null
+          nome_snapshot: string
+          sabado_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dia?: string
+          grupo_id?: string
+          id?: string
+          justificativa?: string | null
+          nome_snapshot?: string
+          sabado_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_grupos_dia_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_grupos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_grupos_dia_sabado_id_dia_fkey"
+            columns: ["sabado_id", "dia"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_sabados"
+            referencedColumns: ["id", "dia"]
+          },
+        ]
+      }
+      escala_trabalho_horas: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          created_by: string | null
+          dia: string
+          estorno_justificativa: string | null
+          id: string
+          justificativa: string
+          lote_id: string
+          minutos: number
+          motivo: string
+          natureza: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          created_by?: string | null
+          dia: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa: string
+          lote_id: string
+          minutos: number
+          motivo: string
+          natureza: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          created_by?: string | null
+          dia?: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa?: string
+          lote_id?: string
+          minutos?: number
+          motivo?: string
+          natureza?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_horas_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_horas_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      escala_trabalho_lotes: {
+        Row: {
+          chave_operacao: string
+          created_at: string
+          created_by: string | null
+          descricao: string
+          estorno_justificativa: string | null
+          id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave_operacao: string
+          created_at?: string
+          created_by?: string | null
+          descricao: string
+          estorno_justificativa?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          chave_operacao?: string
+          created_at?: string
+          created_by?: string | null
+          descricao?: string
+          estorno_justificativa?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      escala_trabalho_quitacoes_he: {
+        Row: {
+          chave_operacao: string
+          colaborador_id: string
+          competencia: string
+          created_at: string
+          created_by: string | null
+          data_pagamento: string | null
+          dia: string
+          estorno_justificativa: string | null
+          id: string
+          justificativa: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave_operacao: string
+          colaborador_id: string
+          competencia: string
+          created_at?: string
+          created_by?: string | null
+          data_pagamento?: string | null
+          dia: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          chave_operacao?: string
+          colaborador_id?: string
+          competencia?: string
+          created_at?: string
+          created_by?: string | null
+          data_pagamento?: string | null
+          dia?: string
+          estorno_justificativa?: string | null
+          id?: string
+          justificativa?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_quitacoes_he_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      escala_trabalho_sabados: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dia: string
+          hora_fim: string
+          hora_inicio: string
+          id: string
+          minutos_previstos: number | null
+          observacoes: string | null
+          unidade: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dia: string
+          hora_fim: string
+          hora_inicio: string
+          id?: string
+          minutos_previstos?: never
+          observacoes?: string | null
+          unidade: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dia?: string
+          hora_fim?: string
+          hora_inicio?: string
+          id?: string
+          minutos_previstos?: never
+          observacoes?: string | null
+          unidade?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       estoque_categorias: {
         Row: {
           created_at: string
@@ -5708,6 +6243,70 @@ export type Database = {
           placa: string
           proprietario_id: string
           proprietario_nome: string
+        }[]
+      }
+      escala_trabalho_atualizar_pagamento: {
+        Args: {
+          p_data: string
+          p_esperado: string
+          p_justificativa: string
+          p_quitacao: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      escala_trabalho_compensar: {
+        Args: {
+          p_chave: string
+          p_dia: string
+          p_justificativa: string
+          p_minutos: number
+          p_motivo: string
+          p_origem: string
+        }
+        Returns: string
+      }
+      escala_trabalho_estornar_baixas: {
+        Args: { p_baixas: string[]; p_justificativa: string }
+        Returns: undefined
+      }
+      escala_trabalho_estornar_horas: {
+        Args: { p_justificativa: string; p_origens: string[] }
+        Returns: undefined
+      }
+      escala_trabalho_exigir_edicao: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      escala_trabalho_lancar_lote: {
+        Args: {
+          p_chave: string
+          p_colaboradores: string[]
+          p_dia: string
+          p_justificativa: string
+          p_minutos: number
+          p_motivo: string
+          p_natureza: string
+        }
+        Returns: string
+      }
+      escala_trabalho_preparar_he: {
+        Args: {
+          p_chave: string
+          p_colaborador: string
+          p_competencia: string
+          p_dia: string
+          p_itens: Json
+          p_justificativa: string
+        }
+        Returns: string
+      }
+      escala_trabalho_saldo: {
+        Args: { p_colaborador: string; p_dia?: string }
+        Returns: {
+          credito_minutos: number
+          debito_minutos: number
+          saldo_minutos: number
         }[]
       }
       ferias_antecipar_retorno: {

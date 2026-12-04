@@ -1,5 +1,16 @@
 # Roadmap
 
+## Escala de Trabalho — execução por etapas
+- [ ] Etapa 1 (11–13h): estrutura de banco, permissões, snapshots, lotes, integridade e validação transacional.
+- [ ] Etapa 2 (8–9h): gestão de grupos-modelo, líderes e membros.
+- [ ] Etapa 3 (16–18h): calendário de sábados Bessa/Tambaú, alocações, conflitos e transferências.
+- [ ] Etapa 4 (12–14h): lançamentos manuais, presença, baixas, pagamentos e estornos.
+- [ ] Etapa 5 (11–13h): extrato e linha do tempo com edição/desfazimento protegido.
+- [ ] Etapa 6 (9–10h): termos individuais e coletivos em PDF.
+- [ ] Etapa 7 (7–8h): Gantt e alertas de saldos/férias/afastamentos.
+- [ ] Etapa 8 (5–6h): relatórios contábeis e internos, PDF e planilha.
+- [ ] Etapa 9 (8–9h): validação completa, auditoria e registro /dev; registrar também cada etapa entregue.
+
 - [x] Implementar PDF em grade dos dados preenchidos dos formulários anuais, respeitando filtros e datas cadastradas.
 - [x] Validar relatório e paginação (3 testes, 6 páginas conferidas sem cortes/sobreposições); registrar entrega em /dev (2h estimadas).
 - [ ] Conferir emissão pelo botão com usuário conectado — sessão do Supabase externo indisponível.
