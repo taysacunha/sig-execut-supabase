@@ -2426,6 +2426,7 @@ export type Database = {
       }
       escala_trabalho_alocacoes: {
         Row: {
+          chave_operacao: string
           colaborador_id: string
           created_at: string
           created_by: string | null
@@ -2453,6 +2454,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          chave_operacao?: string
           colaborador_id: string
           created_at?: string
           created_by?: string | null
@@ -2479,6 +2481,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          chave_operacao?: string
           colaborador_id?: string
           created_at?: string
           created_by?: string | null
@@ -6244,6 +6247,10 @@ export type Database = {
           proprietario_id: string
           proprietario_nome: string
         }[]
+      }
+      escala_trabalho_alocar_individual: {
+        Args: { p_chave: string; p_colaborador: string; p_sabado: string }
+        Returns: string
       }
       escala_trabalho_atualizar_pagamento: {
         Args: {
