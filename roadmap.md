@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Escala de Trabalho — execução por etapas
-- [ ] Etapa 1 (11–13h): estrutura de banco, permissões, snapshots, lotes, integridade e validação transacional.
-- [ ] Etapa 2 (8–9h): gestão de grupos-modelo, líderes e membros.
+- [x] Etapa 1 (11–13h): estrutura, permissões, snapshots, lotes e integridade; duas suítes SQL com rollback e 14 testes de API aprovados; 12h estimadas registradas em /dev. Sem telas nesta etapa.
+- [ ] Etapa 2 (8–9h), próxima entrega: gestão de grupos-modelo, líderes e membros.
 - [ ] Etapa 3 (16–18h): calendário de sábados Bessa/Tambaú, alocações, conflitos e transferências.
 - [ ] Etapa 4 (12–14h): lançamentos manuais, presença, baixas, pagamentos e estornos.
 - [ ] Etapa 5 (11–13h): extrato e linha do tempo com edição/desfazimento protegido.
