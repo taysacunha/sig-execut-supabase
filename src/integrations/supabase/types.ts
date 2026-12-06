@@ -6332,6 +6332,17 @@ export type Database = {
           valor_pendente: number
         }[]
       }
+      escala_trabalho_salvar_grupo: {
+        Args: {
+          p_ativo: boolean
+          p_descricao: string
+          p_id: string
+          p_membros: Json
+          p_nome: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
       ferias_antecipar_retorno: {
         Args: {
           p_dias: number

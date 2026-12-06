@@ -36,3 +36,4 @@
 - Store integer-minute origins and consumptions, reserve hours when preparing payment, and reverse dependents before origins; available and reserved credits must remain separate to prevent double spending.
 - Copy group identity, employee home unit/sector and available/reserved balances into immutable allocation snapshots; editing a template or a later balance must not rewrite a historical Saturday.
 - Run the rollback-only SQL suites in `db/tests/escala_trabalho_*.sql` through the migration tool and the API access tests alongside existing Vitest tests; fixtures must never remain in production.
+- Save work-group templates and membership atomically through a permission-checked RPC with an expected update timestamp; deactivate rather than delete templates, and never mutate dated allocation snapshots when editing a template.

@@ -6,9 +6,10 @@ import UnidadesTab from "@/components/ferias/estrutura/UnidadesTab";
 import SetoresTab from "@/components/ferias/estrutura/SetoresTab";
 import CargosTab from "@/components/ferias/estrutura/CargosTab";
 import EquipesTab from "@/components/ferias/estrutura/EquipesTab";
+import GruposTrabalhoTab from "@/components/ferias/estrutura/GruposTrabalhoTab";
 
 const STORAGE_KEY = "ferias:estrutura:tab";
-const VALID_TABS = ["unidades", "setores", "cargos", "equipes"];
+const VALID_TABS = ["unidades", "setores", "cargos", "equipes", "grupos-trabalho"];
 
 const FeriasEstrutura = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -54,7 +55,7 @@ const FeriasEstrutura = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
+        <TabsList className="grid w-full grid-cols-5 lg:w-[800px]">
           <TabsTrigger value="unidades" className="flex items-center gap-2">
             <Building2 className="h-4 w-4" />
             <span className="hidden sm:inline">Unidades</span>
@@ -70,6 +71,11 @@ const FeriasEstrutura = () => {
           <TabsTrigger value="equipes" className="flex items-center gap-2">
             <UsersRound className="h-4 w-4" />
             <span className="hidden sm:inline">Equipes</span>
+          </TabsTrigger>
+          <TabsTrigger value="grupos-trabalho" aria-label="Grupos de Trabalho" title="Grupos de Trabalho" className="flex items-center gap-2">
+            <UsersRound className="h-4 w-4" />
+            <span className="hidden sm:inline lg:hidden">Grupos</span>
+            <span className="hidden lg:inline">Grupos de Trabalho</span>
           </TabsTrigger>
         </TabsList>
 
@@ -87,6 +93,9 @@ const FeriasEstrutura = () => {
 
         <TabsContent value="equipes">
           <EquipesTab />
+        </TabsContent>
+        <TabsContent value="grupos-trabalho">
+          <GruposTrabalhoTab />
         </TabsContent>
       </Tabs>
     </div>

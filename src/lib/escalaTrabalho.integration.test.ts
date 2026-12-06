@@ -28,6 +28,14 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
     expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });
+  it("não permite salvar grupos-modelo sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_salvar_grupo", {
+      p_id: fakeId, p_nome: "Grupo de teste", p_descricao: "Teste de acesso",
+      p_ativo: true, p_membros: [], p_updated_at: "2026-12-06T00:00:00Z",
+    });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
   it("não permite lançar 8h em lote sem autenticação", async () => {
     const { data, error } = await db.rpc("escala_trabalho_lancar_lote", {
       p_chave: fakeId, p_colaboradores: [fakeId], p_dia: "2026-11-18",
