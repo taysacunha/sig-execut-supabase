@@ -29,3 +29,10 @@
 
 ## Annual vacation preference reports
 - Use the shared filled-data PDF exporter in both annual-form entry points with the full filtered dataset, not paginated rows; export stored dates and sale requests without inferring effective vacation dates or completed sales.
+
+## Work schedules and hourly balances
+- Keep `escala_trabalho_*` separate from broker schedules and vacation/day-off day credits, under the existing vacation-system permission scope; this prevents cross-module balance and access leakage.
+- Expose security-invoker RPC wrappers over permission-checked implementations in the non-exposed `escala_trabalho_privado` schema; revoke anonymous access and direct operational writes so every hour consumption is atomic and serialized per employee.
+- Store integer-minute origins and consumptions, reserve hours when preparing payment, and reverse dependents before origins; available and reserved credits must remain separate to prevent double spending.
+- Copy group identity, employee home unit/sector and available/reserved balances into immutable allocation snapshots; editing a template or a later balance must not rewrite a historical Saturday.
+- Run the rollback-only SQL suites in `db/tests/escala_trabalho_*.sql` through the migration tool and the API access tests alongside existing Vitest tests; fixtures must never remain in production.

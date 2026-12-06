@@ -2435,6 +2435,7 @@ export type Database = {
           dia: string
           grupo_dia_id: string | null
           grupo_nome_snapshot: string | null
+          he_reservada_snapshot_minutos: number
           id: string
           justificativa: string | null
           lider_snapshot: boolean
@@ -2446,6 +2447,7 @@ export type Database = {
           presenca_confirmada_por: string | null
           sabado_id: string
           saldo_snapshot_minutos: number | null
+          saldo_total_snapshot_minutos: number | null
           setor_snapshot: string | null
           snapshot_em: string
           status: string
@@ -2463,6 +2465,7 @@ export type Database = {
           dia: string
           grupo_dia_id?: string | null
           grupo_nome_snapshot?: string | null
+          he_reservada_snapshot_minutos?: number
           id?: string
           justificativa?: string | null
           lider_snapshot?: boolean
@@ -2474,6 +2477,7 @@ export type Database = {
           presenca_confirmada_por?: string | null
           sabado_id: string
           saldo_snapshot_minutos?: never
+          saldo_total_snapshot_minutos?: never
           setor_snapshot?: string | null
           snapshot_em?: string
           status?: string
@@ -2490,6 +2494,7 @@ export type Database = {
           dia?: string
           grupo_dia_id?: string | null
           grupo_nome_snapshot?: string | null
+          he_reservada_snapshot_minutos?: number
           id?: string
           justificativa?: string | null
           lider_snapshot?: boolean
@@ -2501,6 +2506,7 @@ export type Database = {
           presenca_confirmada_por?: string | null
           sabado_id?: string
           saldo_snapshot_minutos?: never
+          saldo_total_snapshot_minutos?: never
           setor_snapshot?: string | null
           snapshot_em?: string
           status?: string
@@ -6314,6 +6320,16 @@ export type Database = {
           credito_minutos: number
           debito_minutos: number
           saldo_minutos: number
+        }[]
+      }
+      escala_trabalho_saldo_detalhado: {
+        Args: { p_colaborador: string; p_dia?: string }
+        Returns: {
+          credito_disponivel_minutos: number
+          debito_minutos: number
+          he_reservada_minutos: number
+          saldo_total_minutos: number
+          valor_pendente: number
         }[]
       }
       ferias_antecipar_retorno: {

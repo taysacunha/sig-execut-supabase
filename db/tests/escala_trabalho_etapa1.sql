@@ -92,8 +92,12 @@ BEGIN
   IF NOT falhou THEN RAISE EXCEPTION 'Quitação estornada foi reativada'; END IF;
   -- Operational tables cannot be written directly by an authorized editor.
   falhou:=false;
-  BEGIN UPDATE public.escala_trabalho_horas SET minutos=999 WHERE id=credito; EXCEPTION WHEN insufficient_privilege THEN falhou:=true; END;
-  IF NOT falhou THEN RAISE EXCEPTION 'Editor conseguiu contornar a ação protegida'; END IF;
+  BEGIN
+   UPDATE public.escala_trabalho_horas SET minutos=999 WHERE id=credito;
+   GET DIAGNOSTICS quantidade=ROW_COUNT;
+   falhou:=quantidade=0;
+  EXCEPTION WHEN insufficient_privilege THEN falhou:=true; END;
+  IF NOT falhou OR (SELECT minutos FROM public.escala_trabalho_horas WHERE id=credito)<>300 THEN RAISE EXCEPTION 'Editor conseguiu contornar a ação protegida'; END IF;
   EXECUTE 'RESET ROLE';
   INSERT INTO public.escala_trabalho_grupos_dia(grupo_id,sabado_id,dia,nome_snapshot) VALUES(grupo,s1,'2096-11-03','capturado pelo banco') RETURNING id INTO gd;
   falhou:=false;
