@@ -11,7 +11,7 @@ const tables = [
   "escala_trabalho_grupos", "escala_trabalho_grupo_membros", "escala_trabalho_sabados",
   "escala_trabalho_grupos_dia", "escala_trabalho_alocacoes", "escala_trabalho_lotes",
   "escala_trabalho_horas", "escala_trabalho_baixas", "escala_trabalho_quitacoes_he",
-  "escala_trabalho_auditoria",
+  "escala_trabalho_auditoria", "escala_trabalho_presenca_operacoes", "escala_trabalho_presenca_vinculos",
 ] as const;
 const fakeId = "00000000-0000-4000-8000-000000000001";
 
@@ -94,6 +94,18 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
   it("não permite definir horário de sábado sem autenticação", async () => {
     const { data, error } = await db.from("escala_trabalho_sabados")
       .insert({ dia: "2097-11-02", unidade: "bessa", hora_inicio: "08:00", hora_fim: "11:00" }).select();
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
+  it("não permite confirmar presença ou aplicar sugestão sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_confirmar_presenca", {
+      p_chave: fakeId, p_itens: [{ alocacao_id: fakeId, presenca: "presente", minutos_trabalhados: 180, aplicar_sugestao: true, updated_at: "2026-12-06T00:00:00Z" }], p_justificativa: "Teste de acesso anônimo",
+    });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
+  it("não permite desfazer presença sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_desfazer_presenca", { p_alocacoes: [fakeId], p_justificativa: "Teste de acesso anônimo" });
     expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });

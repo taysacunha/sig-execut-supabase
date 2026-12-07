@@ -1,0 +1,3 @@
+REVOKE ALL ON TABLE public.escala_trabalho_presenca_operacoes,public.escala_trabalho_presenca_vinculos FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON TABLE public.escala_trabalho_presenca_operacoes,public.escala_trabalho_presenca_vinculos TO authenticated;
+GRANT ALL ON TABLE public.escala_trabalho_presenca_operacoes,public.escala_trabalho_presenca_vinculos TO service_role;

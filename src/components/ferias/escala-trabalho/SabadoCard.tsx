@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Clock, Plus, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, Clock, Plus, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +43,7 @@ function LinhaPessoa({ alocacao: a, unidade, repetido, editar, onTransferir, onR
 
 interface Props {
   dia: string; unidade: Unidade; sabado?: Sabado; montado: SabadoMontado; naOutraUnidade: number; repetidos: Set<string>; editar: boolean;
-  onHorario: () => void; onAdicionarGrupo: () => void; onAdicionarPessoas: (grupoDia: GrupoDia | null) => void;
+  onHorario: () => void; onAdicionarGrupo: () => void; onAdicionarPessoas: (grupoDia: GrupoDia | null) => void; onConferirPresenca: () => void;
   onTransferirPessoa: (a: Alocacao) => void; onRemoverPessoa: (a: Alocacao) => void;
   onTransferirGrupo: (g: GrupoDia, membros: Alocacao[]) => void; onRemoverGrupo: (g: GrupoDia, membros: Alocacao[]) => void;
 }
@@ -69,6 +69,7 @@ export default function SabadoCard(p: Props) {
       {p.editar && <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!p.sabado} onClick={p.onAdicionarGrupo}><UsersRound className="mr-2 h-4 w-4" />Adicionar grupo</Button>
         <Button size="sm" variant="outline" disabled={!p.sabado} onClick={() => p.onAdicionarPessoas(null)}><UserPlus className="mr-2 h-4 w-4" />Adicionar colaborador</Button>
+        <Button size="sm" variant="outline" disabled={!p.montado.total} onClick={p.onConferirPresenca}><ClipboardCheck className="mr-2 h-4 w-4" />Conferir presença</Button>
       </div>}
       {p.editar && !p.sabado && <p className="text-xs text-muted-foreground">Defina o horário de funcionamento para começar a escalar este sábado.</p>}
     </CardHeader>

@@ -2877,6 +2877,98 @@ export type Database = {
         }
         Relationships: []
       }
+      escala_trabalho_presenca_operacoes: {
+        Row: {
+          chave_operacao: string
+          created_at: string
+          created_by: string | null
+          dados: NonNullable<Json>
+          descricao: string
+          estorno_justificativa: string | null
+          id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave_operacao: string
+          created_at?: string
+          created_by?: string | null
+          dados: NonNullable<Json>
+          descricao: string
+          estorno_justificativa?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          chave_operacao?: string
+          created_at?: string
+          created_by?: string | null
+          dados?: NonNullable<Json>
+          descricao?: string
+          estorno_justificativa?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      escala_trabalho_presenca_vinculos: {
+        Row: {
+          alocacao_id: string
+          created_at: string
+          created_by: string | null
+          estorno_justificativa: string | null
+          id: string
+          operacao_id: string
+          registro_id: string
+          status: string
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alocacao_id: string
+          created_at?: string
+          created_by?: string | null
+          estorno_justificativa?: string | null
+          id?: string
+          operacao_id: string
+          registro_id: string
+          status?: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          alocacao_id?: string
+          created_at?: string
+          created_by?: string | null
+          estorno_justificativa?: string | null
+          id?: string
+          operacao_id?: string
+          registro_id?: string
+          status?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_trabalho_presenca_vinculos_alocacao_id_fkey"
+            columns: ["alocacao_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_alocacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_trabalho_presenca_vinculos_operacao_id_fkey"
+            columns: ["operacao_id"]
+            isOneToOne: false
+            referencedRelation: "escala_trabalho_presenca_operacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       escala_trabalho_quitacoes_he: {
         Row: {
           chave_operacao: string
@@ -6325,6 +6417,14 @@ export type Database = {
           mensagem: string
           nome: string
         }[]
+      }
+      escala_trabalho_confirmar_presenca: {
+        Args: { p_chave: string; p_itens: Json; p_justificativa: string }
+        Returns: number
+      }
+      escala_trabalho_desfazer_presenca: {
+        Args: { p_alocacoes: string[]; p_justificativa: string }
+        Returns: number
       }
       escala_trabalho_estornar_baixas: {
         Args: { p_baixas: string[]; p_justificativa: string }
