@@ -7,6 +7,7 @@ export interface IntegranteModelo { colaborador_id: string; is_lider: boolean }
 export interface ColaboradorGrupo {
   id: string; nome: string; status: string; unidade_id: string | null;
   setor_titular_id: string | null; unidade: string; setor: string;
+  cargo_id?: string | null; cargo?: string;
 }
 
 export function filtrarColaboradoresGrupo(colaboradores: ColaboradorGrupo[], busca: string, unidades: string[], setores: string[]) {

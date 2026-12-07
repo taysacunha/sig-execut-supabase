@@ -16,16 +16,18 @@ export function useEscalaTrabalhoGrupos() {
   return useQuery({
     queryKey: ["escala-trabalho-estrutura"],
     queryFn: async () => {
-      const [grupos, membros, pessoas, unidades, setores] = await Promise.all([
+      const [grupos, membros, pessoas, unidades, setores, cargos] = await Promise.all([
         todasPaginas((a, b) => supabase.from("escala_trabalho_grupos").select("*").order("nome").order("id").range(a, b)),
         todasPaginas((a, b) => supabase.from("escala_trabalho_grupo_membros").select("*").order("id").range(a, b)),
-        todasPaginas((a, b) => supabase.from("ferias_colaboradores").select("id,nome,status,unidade_id,setor_titular_id").order("nome").order("id").range(a, b)),
+        todasPaginas((a, b) => supabase.from("ferias_colaboradores").select("id,nome,status,unidade_id,setor_titular_id,cargo_id").order("nome").order("id").range(a, b)),
         todasPaginas((a, b) => supabase.from("ferias_unidades").select("id,nome").order("id").range(a, b)),
         todasPaginas((a, b) => supabase.from("ferias_setores").select("id,nome,unidade_id").order("id").range(a, b)),
+        todasPaginas((a, b) => supabase.from("ferias_cargos").select("id,nome").order("id").range(a, b)),
       ]);
       const colaboradores: ColaboradorGrupo[] = pessoas.map(c => ({ ...c,
         unidade: unidades.find(u => u.id === c.unidade_id)?.nome ?? "Sem unidade",
         setor: setores.find(s => s.id === c.setor_titular_id)?.nome ?? "Sem setor",
+        cargo: cargos.find(cargo => cargo.id === c.cargo_id)?.nome ?? "Não informado",
       }));
       return { grupos, membros, colaboradores, unidades, setores };
     },

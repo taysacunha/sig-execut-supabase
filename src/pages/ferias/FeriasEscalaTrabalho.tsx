@@ -15,6 +15,7 @@ import PresencaDialog from "@/components/ferias/escala-trabalho/PresencaDialog";
 import RemoverDialog, { type AlvoEscala } from "@/components/ferias/escala-trabalho/RemoverDialog";
 import SabadoCard from "@/components/ferias/escala-trabalho/SabadoCard";
 import TransferirDialog from "@/components/ferias/escala-trabalho/TransferirDialog";
+import TermosTab from "@/components/ferias/escala-trabalho/TermosTab";
 import { useEscalaTrabalhoCalendario } from "@/hooks/ferias/useEscalaTrabalhoCalendario";
 import { useEscalaTrabalhoGrupos } from "@/hooks/ferias/useEscalaTrabalhoGrupos";
 import { useSystemAccess } from "@/hooks/useSystemAccess";
@@ -29,7 +30,7 @@ type Janela =
   | { tipo: "grupo"; dia: string }
   | { tipo: "pessoas"; dia: string; grupoDia: GrupoDia | null }
   | { tipo: "presenca"; dia: string };
-type Aba = "calendario" | "horas" | "extrato" | "pagamentos";
+type Aba = "calendario" | "horas" | "extrato" | "pagamentos" | "termos";
 
 export default function FeriasEscalaTrabalho() {
   const [params, setParams] = useSearchParams();
@@ -40,7 +41,7 @@ export default function FeriasEscalaTrabalho() {
   const mes = Number.isInteger(mesParam) && mesParam >= 1 && mesParam <= 12 ? mesParam : hoje.getMonth() + 1;
   const unidade: Unidade = params.get("unidade") === "tambau" ? "tambau" : "bessa";
   const abaParam = params.get("aba");
-  const aba: Aba = abaParam === "horas" || abaParam === "extrato" || abaParam === "pagamentos" ? abaParam : "calendario";
+  const aba: Aba = abaParam === "horas" || abaParam === "extrato" || abaParam === "pagamentos" || abaParam === "termos" ? abaParam : "calendario";
   const definir = (valores: Record<string, string | number>) => setParams(anterior => {
     const novo = new URLSearchParams(anterior);
     Object.entries(valores).forEach(([chave, valor]) => novo.set(chave, String(valor)));
@@ -78,10 +79,10 @@ export default function FeriasEscalaTrabalho() {
     </div>
 
     <Tabs value={aba} onValueChange={v => definir({ aba: v })}>
-      <TabsList className="flex h-auto w-full flex-wrap justify-start sm:w-auto"><TabsTrigger value="calendario">Calendário</TabsTrigger><TabsTrigger value="horas">Horas e baixas</TabsTrigger><TabsTrigger value="extrato">Extrato individual</TabsTrigger><TabsTrigger value="pagamentos">Pagamentos</TabsTrigger></TabsList>
+      <TabsList className="flex h-auto w-full flex-wrap justify-start sm:w-auto"><TabsTrigger value="calendario">Calendário</TabsTrigger><TabsTrigger value="horas">Horas e baixas</TabsTrigger><TabsTrigger value="extrato">Extrato individual</TabsTrigger><TabsTrigger value="pagamentos">Pagamentos</TabsTrigger><TabsTrigger value="termos">Termos</TabsTrigger></TabsList>
     </Tabs>
 
-    {aba === "horas" ? <HorasTab editar={editar} /> : aba === "extrato" ? <ExtratoTab editar={editar} /> : aba === "pagamentos" ? <PagamentosTab editar={editar} /> : <>
+    {aba === "horas" ? <HorasTab editar={editar} /> : aba === "extrato" ? <ExtratoTab editar={editar} /> : aba === "pagamentos" ? <PagamentosTab editar={editar} /> : aba === "termos" ? <TermosTab /> : <>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => definir(mesAnterior(ano, mes))}><ChevronLeft className="h-4 w-4" /></Button>
         <Select value={String(mes)} onValueChange={v => definir({ mes: v })}>
