@@ -1,4 +1,4 @@
-import { Home, Users, Building2, Calendar, CalendarDays, Cake, FileText, Settings, LogOut, UserCircle, Shield, Crown, Briefcase, User, ArrowLeft, History, CalendarRange, FileBarChart, CreditCard, HelpCircle } from "lucide-react";
+import { Home, Users, Building2, Calendar, CalendarDays, CalendarClock, Cake, FileText, Settings, LogOut, UserCircle, Shield, Crown, Briefcase, User, ArrowLeft, History, CalendarRange, FileBarChart, CreditCard, HelpCircle } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ const moduleMenuItems: MenuItem[] = [
   { title: "Estrutura", url: "/ferias/estrutura", icon: Building2 },
   { title: "Férias", url: "/ferias/ferias", icon: Calendar },
   { title: "Folgas de Sábado", url: "/ferias/folgas", icon: CalendarDays },
+  { title: "Escala de Trabalho", url: "/ferias/escala-trabalho", icon: CalendarClock },
   { title: "Calendário", url: "/ferias/calendario", icon: CalendarRange },
   { title: "Aniversariantes", url: "/ferias/aniversariantes", icon: Cake },
   

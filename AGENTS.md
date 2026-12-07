@@ -37,3 +37,5 @@
 - Copy group identity, employee home unit/sector and available/reserved balances into immutable allocation snapshots; editing a template or a later balance must not rewrite a historical Saturday.
 - Run the rollback-only SQL suites in `db/tests/escala_trabalho_*.sql` through the migration tool and the API access tests alongside existing Vitest tests; fixtures must never remain in production.
 - Save work-group templates and membership atomically through a permission-checked RPC with an expected update timestamp; deactivate rather than delete templates, and never mutate dated allocation snapshots when editing a template.
+- Allocate, transfer and remove Saturday staff only through the atomic `escala_trabalho_*` RPCs, which reuse the shared conflict check (same-day unit duplication, leave, inactivity) and reject the whole request with every reason; the UI preview is advisory and must never be the only guard.
+- Saturday opening hours are user-entered per date and unit; a duration change syncs pending allocations by trigger and is blocked once attendance is confirmed, so snapshots never disagree with confirmed work.

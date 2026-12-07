@@ -54,6 +54,7 @@ const FeriasEstrutura = lazy(() => import("./pages/ferias/FeriasEstrutura"));
 const FeriasColaboradores = lazy(() => import("./pages/ferias/FeriasColaboradores"));
 const FeriasFerias = lazy(() => import("./pages/ferias/FeriasFerias"));
 const FeriasFolgas = lazy(() => import("./pages/ferias/FeriasFolgas"));
+const FeriasEscalaTrabalho = lazy(() => import("./pages/ferias/FeriasEscalaTrabalho"));
 const FeriasAniversariantes = lazy(() => import("./pages/ferias/FeriasAniversariantes"));
 const FeriasCalendario = lazy(() => import("./pages/ferias/FeriasCalendario"));
 const FeriasConfiguracoes = lazy(() => import("./pages/ferias/FeriasConfiguracoes"));
@@ -208,6 +209,7 @@ const App = () => {
               <Route path="estrutura" element={<FeriasEstrutura />} />
               <Route path="ferias" element={<FeriasFerias />} />
               <Route path="folgas" element={<FeriasFolgas />} />
+              <Route path="escala-trabalho" element={<FeriasEscalaTrabalho />} />
               <Route path="aniversariantes" element={<FeriasAniversariantes />} />
               <Route path="calendario" element={<FeriasCalendario />} />
               <Route path="relatorios" element={<FeriasRelatorios />} />

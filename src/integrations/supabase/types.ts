@@ -2723,6 +2723,7 @@ export type Database = {
       }
       escala_trabalho_grupos_dia: {
         Row: {
+          chave_operacao: string
           created_at: string
           created_by: string | null
           dia: string
@@ -2736,6 +2737,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          chave_operacao?: string
           created_at?: string
           created_by?: string | null
           dia: string
@@ -2748,6 +2750,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          chave_operacao?: string
           created_at?: string
           created_by?: string | null
           dia?: string
@@ -6254,9 +6257,28 @@ export type Database = {
           proprietario_nome: string
         }[]
       }
+      escala_trabalho_alocar_grupo: {
+        Args: {
+          p_chave: string
+          p_excluir: string[]
+          p_grupo: string
+          p_sabado: string
+          p_substitutos: string[]
+        }
+        Returns: string
+      }
       escala_trabalho_alocar_individual: {
         Args: { p_chave: string; p_colaborador: string; p_sabado: string }
         Returns: string
+      }
+      escala_trabalho_alocar_pessoas: {
+        Args: {
+          p_chave: string
+          p_colaboradores: string[]
+          p_grupo_dia: string
+          p_sabado: string
+        }
+        Returns: number
       }
       escala_trabalho_atualizar_pagamento: {
         Args: {
@@ -6268,6 +6290,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      escala_trabalho_cancelar_alocacoes: {
+        Args: { p_alocacoes: string[]; p_justificativa: string }
+        Returns: number
+      }
+      escala_trabalho_cancelar_grupo_dia: {
+        Args: { p_grupo_dia: string; p_justificativa: string }
+        Returns: number
+      }
       escala_trabalho_compensar: {
         Args: {
           p_chave: string
@@ -6278,6 +6308,23 @@ export type Database = {
           p_origem: string
         }
         Returns: string
+      }
+      escala_trabalho_conferir: {
+        Args: { p_colaboradores: string[]; p_sabado: string }
+        Returns: {
+          alocacao_grupo: string
+          alocacao_id: string
+          alocacao_sabado_id: string
+          alocacao_unidade: string
+          ativo: boolean
+          colaborador_id: string
+          credito_minutos: number
+          debito_minutos: number
+          he_reservada_minutos: number
+          impedimento: string
+          mensagem: string
+          nome: string
+        }[]
       }
       escala_trabalho_estornar_baixas: {
         Args: { p_baixas: string[]; p_justificativa: string }
@@ -6340,6 +6387,24 @@ export type Database = {
           p_membros: Json
           p_nome: string
           p_updated_at: string
+        }
+        Returns: string
+      }
+      escala_trabalho_transferir_alocacoes: {
+        Args: {
+          p_alocacoes: string[]
+          p_chave: string
+          p_observacao: string
+          p_sabado_destino: string
+        }
+        Returns: number
+      }
+      escala_trabalho_transferir_grupo_dia: {
+        Args: {
+          p_chave: string
+          p_grupo_dia: string
+          p_observacao: string
+          p_sabado_destino: string
         }
         Returns: string
       }

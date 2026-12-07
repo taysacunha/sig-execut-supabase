@@ -60,4 +60,41 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
     expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });
+  it("não divulga férias, afastamentos e saldos da conferência sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_conferir", { p_sabado: fakeId, p_colaboradores: [fakeId] });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
+  it("não permite escalar grupo sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_alocar_grupo", {
+      p_chave: fakeId, p_sabado: fakeId, p_grupo: fakeId, p_excluir: [], p_substitutos: [],
+    });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
+  it("não permite escalar colaboradores sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_alocar_pessoas", {
+      p_chave: fakeId, p_sabado: fakeId, p_colaboradores: [fakeId], p_grupo_dia: null,
+    });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
+  it("não permite remover pessoa ou grupo da escala sem autenticação", async () => {
+    const pessoa = await db.rpc("escala_trabalho_cancelar_alocacoes", { p_alocacoes: [fakeId], p_justificativa: "Teste de acesso anônimo" });
+    const grupo = await db.rpc("escala_trabalho_cancelar_grupo_dia", { p_grupo_dia: fakeId, p_justificativa: "Teste de acesso anônimo" });
+    expect([pessoa.error?.code, grupo.error?.code]).toEqual(["42501", "42501"]);
+    expect([pessoa.data, grupo.data]).toEqual([null, null]);
+  });
+  it("não permite transferir pessoa ou grupo sem autenticação", async () => {
+    const pessoa = await db.rpc("escala_trabalho_transferir_alocacoes", { p_chave: fakeId, p_alocacoes: [fakeId], p_sabado_destino: fakeId, p_observacao: "" });
+    const grupo = await db.rpc("escala_trabalho_transferir_grupo_dia", { p_chave: fakeId, p_grupo_dia: fakeId, p_sabado_destino: fakeId, p_observacao: "" });
+    expect([pessoa.error?.code, grupo.error?.code]).toEqual(["42501", "42501"]);
+    expect([pessoa.data, grupo.data]).toEqual([null, null]);
+  });
+  it("não permite definir horário de sábado sem autenticação", async () => {
+    const { data, error } = await db.from("escala_trabalho_sabados")
+      .insert({ dia: "2097-11-02", unidade: "bessa", hora_inicio: "08:00", hora_fim: "11:00" }).select();
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
 });
