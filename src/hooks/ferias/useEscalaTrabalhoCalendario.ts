@@ -60,6 +60,27 @@ function useAcao<T>(executar: (dados: T) => PromiseLike<{ error: { message: stri
   });
 }
 
+/** Confere os participantes já escalados para o Gantt, sem tratar a própria alocação como duplicidade. */
+export function useConferenciasGantt(sabados: Sabado[], alocacoes: Alocacao[], ativo: boolean) {
+  const alvo = sabados.filter(sabado => alocacoes.some(a => a.sabado_id === sabado.id && a.status === "ativo"))
+    .map(sabado => ({ sabado, ids: [...new Set(alocacoes.filter(a => a.sabado_id === sabado.id && a.status === "ativo").map(a => a.colaborador_id))].sort() }))
+    .sort((a, b) => a.sabado.id.localeCompare(b.sabado.id));
+  const chave = alvo.map(item => `${item.sabado.id}:${item.ids.join(",")}`).join("|");
+  return useQuery({
+    queryKey: [CHAVE, "gantt-conferencias", chave],
+    enabled: ativo,
+    staleTime: 0,
+    queryFn: async () => {
+      const resultado = await Promise.all(alvo.map(async ({ sabado, ids }) => {
+        const { data, error } = await supabase.rpc("escala_trabalho_conferir", { p_sabado: sabado.id, p_colaboradores: ids });
+        if (error) throw new Error(error.message);
+        return (data ?? []).map(item => ({ ...item, sabado_id: sabado.id }));
+      }));
+      return resultado.flat();
+    },
+  });
+}
+
 export interface HorarioSabado { dias: string[]; unidade: Unidade; inicio: string; fim: string; observacoes: string }
 export const useSalvarHorarioSabado = () => useAcao<HorarioSabado>(d =>
   supabase.from("escala_trabalho_sabados").upsert(

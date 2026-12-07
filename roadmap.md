@@ -12,7 +12,8 @@
 - [ ] Conferir a Etapa 5 com usuário conectado — sessão indisponível no Supabase externo; banco validado por SQL e interface por respostas simuladas, sem erros de console.
 - [x] Etapa 6 (9–10h): termos individuais/coletivos, campos dinâmicos, imagens, textos e assinaturas em PDF; 71 testes e emissões simuladas/renderizadas aprovadas; 9,5h estimadas.
 - [ ] Conferir a Etapa 6 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados e acesso anônimo validado na API real.
-- [ ] Etapa 7 (7–8h): Gantt e alertas de saldos/férias/afastamentos.
+- [x] Etapa 7 (7–8h): Gantt mensal, filtros, snapshots/saldos recalculados e painel de férias, afastamentos, inatividade, vários sábados e lotação; 77 testes e fluxos visuais simulados aprovados; 7,5h estimadas.
+- [ ] Conferir a Etapa 7 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados e acesso anônimo validado na API real.
 - [ ] Etapa 8 (5–6h): relatórios contábeis e internos, PDF e planilha.
 - [ ] Etapa 9 (8–9h): validação completa, auditoria e registro /dev; registrar também cada etapa entregue.
 
