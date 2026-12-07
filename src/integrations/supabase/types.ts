@@ -6490,6 +6490,31 @@ export type Database = {
         }
         Returns: string
       }
+      escala_trabalho_substituir_baixa: {
+        Args: {
+          p_baixa: string
+          p_dia: string
+          p_esperado: string
+          p_justificativa: string
+          p_minutos: number
+          p_motivo: string
+          p_motivo_edicao: string
+        }
+        Returns: string
+      }
+      escala_trabalho_substituir_horas: {
+        Args: {
+          p_dia: string
+          p_esperado: string
+          p_justificativa: string
+          p_minutos: number
+          p_motivo: string
+          p_motivo_edicao: string
+          p_natureza: string
+          p_origem: string
+        }
+        Returns: string
+      }
       escala_trabalho_transferir_alocacoes: {
         Args: {
           p_alocacoes: string[]

@@ -8,7 +8,8 @@
 - [ ] Conferir a Etapa 3 com usuário conectado — sessão indisponível no Supabase externo; regras validadas no banco e acesso anônimo pela API.
 - [x] Etapa 4 (12–14h): lançamentos manuais, presença com saldo atual, baixas, pagamentos e estornos; 56 testes, suíte SQL rollback e fluxos visuais simulados aprovados; 13h estimadas.
 - [ ] Conferir a Etapa 4 com usuário conectado — sessão indisponível no Supabase externo; banco validado por SQL e interface por respostas simuladas, sem erros de console.
-- [ ] Etapa 5 (11–13h): extrato e linha do tempo com edição/desfazimento protegido.
+- [x] Etapa 5 (11–13h): extrato individual, linha do tempo auditada, saldos por evento e correções por substituição atômica; 65 testes, suíte SQL rollback e fluxos visuais em computador/celular aprovados; 12h estimadas.
+- [ ] Conferir a Etapa 5 com usuário conectado — sessão indisponível no Supabase externo; banco validado por SQL e interface por respostas simuladas, sem erros de console.
 - [ ] Etapa 6 (9–10h): termos individuais e coletivos em PDF.
 - [ ] Etapa 7 (7–8h): Gantt e alertas de saldos/férias/afastamentos.
 - [ ] Etapa 8 (5–6h): relatórios contábeis e internos, PDF e planilha.

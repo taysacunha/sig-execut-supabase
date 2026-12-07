@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import type { BaixaHoras, HoraLancada, ItemConfirmacaoPresenca, QuitacaoHe } from "@/lib/escalaTrabalhoHoras";
+import type { Alocacao } from "@/lib/escalaTrabalhoCalendario";
 
 const MOVIMENTOS = "escala-trabalho-movimentos";
 const CALENDARIO = "escala-trabalho-calendario";
+type VinculoPresenca = Database["public"]["Tables"]["escala_trabalho_presenca_vinculos"]["Row"];
+export type AuditoriaEscala = Database["public"]["Tables"]["escala_trabalho_auditoria"]["Row"];
 
 async function paginas<T>(buscar: (inicio: number, fim: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   const itens: T[] = [];
@@ -20,12 +23,38 @@ export function useEscalaTrabalhoMovimentos(ativo = true) {
   return useQuery({
     queryKey: [MOVIMENTOS], enabled: ativo,
     queryFn: async () => {
-      const [horas, baixas, quitacoes] = await Promise.all([
+      const [horas, baixas, quitacoes, vinculos] = await Promise.all([
         paginas<HoraLancada>((a, b) => supabase.from("escala_trabalho_horas").select("*").order("dia", { ascending: false }).order("id").range(a, b)),
         paginas<BaixaHoras>((a, b) => supabase.from("escala_trabalho_baixas").select("*").order("dia", { ascending: false }).order("id").range(a, b)),
         paginas<QuitacaoHe>((a, b) => supabase.from("escala_trabalho_quitacoes_he").select("*").order("competencia", { ascending: false }).order("id").range(a, b)),
+        paginas<VinculoPresenca>((a, b) => supabase.from("escala_trabalho_presenca_vinculos").select("*").order("id").range(a, b)),
       ]);
-      return { horas, baixas, quitacoes };
+      return { horas, baixas, quitacoes, vinculos };
+    },
+  });
+}
+
+export function usePresencasColaborador(colaborador: string, ativo = true) {
+  return useQuery({
+    queryKey: [MOVIMENTOS, "presencas", colaborador], enabled: ativo && !!colaborador,
+    queryFn: () => paginas<Alocacao>((a, b) => supabase.from("escala_trabalho_alocacoes").select("*")
+      .eq("colaborador_id", colaborador).order("dia").order("id").range(a, b)),
+  });
+}
+
+export function useAuditoriaExtrato(registroIds: string[], ativo = true) {
+  const ids = [...new Set(registroIds)].sort();
+  const chave = ids.join(",");
+  return useQuery({
+    queryKey: [MOVIMENTOS, "auditoria", chave], enabled: ativo && ids.length > 0,
+    queryFn: async () => {
+      const resultado: AuditoriaEscala[] = [];
+      for (let inicio = 0; inicio < ids.length; inicio += 100) {
+        const parte = ids.slice(inicio, inicio + 100);
+        resultado.push(...await paginas<AuditoriaEscala>((a, b) => supabase.from("escala_trabalho_auditoria").select("*")
+          .in("registro_id", parte).order("created_at").order("id").range(a, b)));
+      }
+      return resultado;
     },
   });
 }
@@ -62,6 +91,17 @@ export const useEstornarHoras = () => useAcao<{ origens: string[]; justificativa
   supabase.rpc("escala_trabalho_estornar_horas", { p_origens: d.origens, p_justificativa: d.justificativa }));
 export const useEstornarBaixas = () => useAcao<{ baixas: string[]; justificativa: string }>(d =>
   supabase.rpc("escala_trabalho_estornar_baixas", { p_baixas: d.baixas, p_justificativa: d.justificativa }));
+
+export interface CorrigirHoras { origem: string; esperado: string; dia: string; natureza: "debito" | "credito"; minutos: number; motivo: string; justificativa: string; motivoEdicao: string }
+export const useSubstituirHoras = () => useAcao<CorrigirHoras, string>(d => supabase.rpc("escala_trabalho_substituir_horas", {
+  p_origem: d.origem, p_esperado: d.esperado, p_dia: d.dia, p_natureza: d.natureza, p_minutos: d.minutos,
+  p_motivo: d.motivo, p_justificativa: d.justificativa, p_motivo_edicao: d.motivoEdicao,
+}));
+export interface CorrigirBaixa { baixa: string; esperado: string; dia: string; minutos: number; motivo: string; justificativa: string; motivoEdicao: string }
+export const useSubstituirBaixa = () => useAcao<CorrigirBaixa, string>(d => supabase.rpc("escala_trabalho_substituir_baixa", {
+  p_baixa: d.baixa, p_esperado: d.esperado, p_dia: d.dia, p_minutos: d.minutos,
+  p_motivo: d.motivo, p_justificativa: d.justificativa, p_motivo_edicao: d.motivoEdicao,
+}));
 
 export interface NovoPagamentoHe { chave: string; colaborador: string; competencia: string; dia: string; itens: { origem_id: string; minutos: number; valor_hora: number }[]; justificativa: string }
 export const usePrepararHe = () => useAcao<NovoPagamentoHe, string>(d => supabase.rpc("escala_trabalho_preparar_he", {
