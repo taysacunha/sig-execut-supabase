@@ -39,3 +39,4 @@
 - Save work-group templates and membership atomically through a permission-checked RPC with an expected update timestamp; deactivate rather than delete templates, and never mutate dated allocation snapshots when editing a template.
 - Allocate, transfer and remove Saturday staff only through the atomic `escala_trabalho_*` RPCs, which reuse the shared conflict check (same-day unit duplication, leave, inactivity) and reject the whole request with every reason; the UI preview is advisory and must never be the only guard.
 - Saturday opening hours are user-entered per date and unit; a duration change syncs pending allocations by trigger and is blocked once attendance is confirmed, so snapshots never disagree with confirmed work.
+- Build overtime reports from shared report helpers over non-reversed payment items grouped by competence; the accountant variant must never receive monetary columns in any output.

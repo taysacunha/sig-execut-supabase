@@ -28,14 +28,16 @@ function desenharTabela(pdf: jsPDF, tabela: TabelaHe, larguras: number[], direit
   const cabecalho = () => {
     y = cabecalhoPagina();
     pdf.setFont("helvetica", "bold"); pdf.setFontSize(fonte); pdf.setTextColor(0);
+    const textos = tabela.cabecalhos.map((texto, i) => pdf.splitTextToSize(texto, larguras[i] - 3) as string[]);
+    const altura = Math.max(...textos.map(t => t.length)) * ALTURA_LINHA + 4.4;
     let x = MARGEM;
-    tabela.cabecalhos.forEach((texto, i) => {
+    textos.forEach((texto, i) => {
       pdf.setFillColor(225, 225, 225); pdf.setDrawColor(140);
-      pdf.rect(x, y, larguras[i], 8, "FD");
-      pdf.text(pdf.splitTextToSize(texto, larguras[i] - 3), direita.includes(i) ? x + larguras[i] - 1.5 : x + 1.5, y + 5, { align: direita.includes(i) ? "right" : "left" });
+      pdf.rect(x, y, larguras[i], altura, "FD");
+      pdf.text(texto, direita.includes(i) ? x + larguras[i] - 1.5 : x + 1.5, y + 5, { align: direita.includes(i) ? "right" : "left" });
       x += larguras[i];
     });
-    y += 8;
+    y += altura;
   };
   cabecalho();
   const desenhar = (linha: LinhaTabelaHe) => {
@@ -107,7 +109,7 @@ export function criarRelatorioHePdf(relatorio: RelatorioHe, opcoes: OpcoesRelato
 
   const tabela = anual ? tabelaAnualHe(resumoAnualHe(relatorio, ano), opcoes.tipo) : tabelaDetalhadaHe(relatorio, opcoes.tipo);
   const larguras = anual ? [38, 26, ...Array.from({ length: 12 }, () => 15.5), 23]
-    : interno ? [46, 28, 22, 18, 22, 24, 26] : [72, 36, 40, 38];
+    : interno ? [42, 27, 27, 19, 22, 24, 25] : [72, 36, 40, 38];
   const direita = anual ? Array.from({ length: 13 }, (_, i) => i + 2) : interno ? [3, 4, 5] : [3];
   const fim = desenharTabela(pdf, tabela, larguras, direita, anual ? 6.2 : 8, alturaPagina - 16, cabecalhoPagina);
 

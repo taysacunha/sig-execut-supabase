@@ -167,9 +167,9 @@ export function tabelaDetalhadaHe(relatorio: RelatorioHe, tipo: TipoRelatorioHe)
       const quantidade = new Set(colaborador.dias.map(d => d.dia)).size;
       linhas.push({ tipo: "subtotal", celulas: totalLinha(`Total de ${colaborador.nome}`, `${quantidade} dia(s)`, colaborador.minutos, colaborador.valor) });
     });
-    linhas.push({ tipo: "mes", celulas: totalLinha(`Total de ${nomeCompetencia(mes.competencia)}`, `${mes.colaboradores.length} colaborador(es)`, mes.minutos, mes.valor) });
+    linhas.push({ tipo: "mes", celulas: totalLinha(`Total de ${nomeCompetencia(mes.competencia)}`, `${mes.colaboradores.length} pessoa(s)`, mes.minutos, mes.valor) });
   });
-  if (relatorio.meses.length > 1) linhas.push({ tipo: "total", celulas: totalLinha("Total geral do período", `${relatorio.totalColaboradores} colaborador(es)`, relatorio.minutos, relatorio.valor) });
+  if (relatorio.meses.length > 1) linhas.push({ tipo: "total", celulas: totalLinha("Total geral do período", `${relatorio.totalColaboradores} pessoa(s)`, relatorio.minutos, relatorio.valor) });
   return { cabecalhos, linhas };
 }
 

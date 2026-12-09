@@ -14,7 +14,8 @@
 - [ ] Conferir a Etapa 6 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados e acesso anônimo validado na API real.
 - [x] Etapa 7 (7–8h): Gantt mensal, filtros, snapshots/saldos recalculados e painel de férias, afastamentos, inatividade, vários sábados e lotação; 77 testes e fluxos visuais simulados aprovados; 7,5h estimadas.
 - [ ] Conferir a Etapa 7 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados e acesso anônimo validado na API real.
-- [ ] Etapa 8 (5–6h): relatórios contábeis e internos, PDF e planilha.
+- [x] Etapa 8 (5–6h): relatórios de horas extras para o contador (sem valores) e interno (com valores), mensal/vários meses e resumo anual, PDF e planilha; 86 testes, PDFs renderizados e fluxos visuais simulados aprovados; 5,5h estimadas.
+- [ ] Conferir a Etapa 8 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados.
 - [ ] Etapa 9 (8–9h): validação completa, auditoria e registro /dev; registrar também cada etapa entregue.
 
 - [x] Implementar PDF em grade dos dados preenchidos dos formulários anuais, respeitando filtros e datas cadastradas.
