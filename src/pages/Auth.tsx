@@ -88,12 +88,7 @@ export default function Auth() {
     const isInvited = metadata.created_by !== undefined;
     const passwordSet = metadata.password_set === true;
     
-    console.log("[Auth] User verification result:", { 
-      email: user.email,
-      isInvited, 
-      passwordSet, 
-      metadata 
-    });
+    console.log("[Auth] User verification result:", { isInvited, passwordSet });
     
     // DECISÃO FINAL: mostrar formulário ou redirecionar
     if (isInvited && !passwordSet) {
@@ -170,12 +165,7 @@ export default function Auth() {
         const passwordSet = metadata.password_set === true;
         const isRecovery = isRecoveryUrl();
         
-        console.log("[Auth] SIGNED_IN - deciding based on state:", { 
-          email: session.user.email,
-          passwordSet,
-          isRecovery,
-          metadata 
-        });
+        console.log("[Auth] SIGNED_IN - deciding based on state:", { passwordSet, isRecovery });
         
         // Se já processamos, ignorar
         if (verificationDone.current) {

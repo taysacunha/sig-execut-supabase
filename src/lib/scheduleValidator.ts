@@ -194,7 +194,7 @@ export function validateAllRulesCompliance(
           // Se APENAS este corretor está neste local/data, pode ser caso especial (needsSameBroker)
           // Mas mesmo assim, vamos reportar como warning para análise
           if (allBrokersAtLocation.size === 1) {
-            console.log(`⚠️ ${getBrokerName(brokerId)} faz manhã+tarde sozinho em ${loc.name} (${date}) - POSSÍVEL needsSameBroker`);
+            console.log(`⚠️ Corretor único em manhã+tarde em ${loc.name} (${date}) - POSSÍVEL needsSameBroker`);
             // Não marcar como violação se é o único corretor (provável needsSameBroker)
             continue;
           }
@@ -529,9 +529,9 @@ export function logViolations(result: ValidationResult): void {
   
   for (const [rule, violations] of grouped) {
     console.log(`\n🔴 ${rule} (${violations.length} violação(ões)):`);
-    for (const v of violations) {
-      console.log(`   - ${v.brokerName}: ${v.details}${v.date ? ` (${v.date})` : ''}`);
-    }
+    // Nomes e detalhes ficam apenas na tela de validação, não no console.
+    const datas = [...new Set(violations.map((v) => v.date).filter(Boolean))];
+    if (datas.length > 0) console.log(`   Datas: ${datas.join(", ")}`);
   }
   
   console.log('\n═══════════════════════════════════════════════════════════');

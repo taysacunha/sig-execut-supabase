@@ -3,8 +3,9 @@
 // 2) Marca lançamentos em atraso como `vencido`.
 // 3) Cria notificações de proximidade e vencidos respeitando preferências.
 //
-// Deve ser agendado via pg_cron. Não requer JWT (é chamada por cron interno)
-// e usa a SERVICE_ROLE_KEY para poder gravar em tabelas restritas.
+// Deve ser agendado via pg_cron. A chamada só é aceita com a senha de uso único
+// (`x-scheduler-token`) que o próprio agendamento grava em despesas_scheduler_tokens;
+// usa a SERVICE_ROLE_KEY para poder gravar em tabelas restritas.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -23,6 +24,21 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return new Response("Configuração indisponível", { status: 500, headers: corsHeaders });
   const supabase = createClient(url, key);
+
+  // Só o agendamento interno pode disparar a rotina: ele grava uma senha de uso
+  // único no banco e a envia no cabeçalho; aqui ela é conferida e consumida.
+  const token = req.headers.get("x-scheduler-token") ?? "";
+  const negado = () => new Response(JSON.stringify({ ok: false, error: "Não autorizado" }), {
+    status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) return negado();
+  const { data: usados, error: tokenErr } = await supabase
+    .from("despesas_scheduler_tokens")
+    .delete()
+    .eq("token", token)
+    .gte("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString())
+    .select("token");
+  if (tokenErr || !usados || usados.length !== 1) return negado();
 
   const resumo = { series: 0, criadas: 0, vencidos_marcados: 0, notificacoes: 0, erros: [] as string[] };
 

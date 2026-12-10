@@ -148,7 +148,7 @@ serve(async (req: Request) => {
       }
     }
 
-    console.log(`Admin ${caller.email} performing ${action} on user ${userId}`);
+    console.log(`Admin ${caller.id} performing ${action} on user ${userId}`);
 
     // Get target user info
     const { data: targetUser, error: targetError } = await adminClient.auth.admin.getUserById(userId);
@@ -228,7 +228,7 @@ serve(async (req: Request) => {
       details: auditDetails,
     });
 
-    console.log(message);
+    console.log(`Action ${action} completed for user ${userId}`);
     return new Response(JSON.stringify({ success: true, message }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error: any) {
     console.error("Unexpected error:", error);

@@ -38,6 +38,7 @@ import { COLUNAS_RELATORIO, gerarRelatorioPdf, linhasRelatorio } from "@/lib/des
 import {
   chaveParDuplicidade, useDuplicidadesRevisoes, useMarcarNaoDuplicidade,
 } from "@/hooks/useDespesasDuplicidadesRevisoes";
+import { neutralizarFormulaCsv } from "@/lib/csvSeguro";
 
 const STATUS_META: Record<LancamentoStatus, { label: string; variant: any; icon: any }> = {
   a_vencer: { label: "A vencer", variant: "secondary", icon: DollarSign },
@@ -88,7 +89,7 @@ function exportarCsv(rows: Lancamento[]) {
     STATUS_META[r.status].label,
   ]);
   const csv = [header, ...linhas]
-    .map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";"))
+    .map((row) => row.map((c) => `"${neutralizarFormulaCsv(c).replace(/"/g, '""')}"`).join(";"))
     .join("\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

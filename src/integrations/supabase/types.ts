@@ -2163,6 +2163,22 @@ export type Database = {
           },
         ]
       }
+      despesas_scheduler_tokens: {
+        Row: {
+          created_at: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          token?: string
+        }
+        Relationships: []
+      }
       despesas_subcategorias: {
         Row: {
           created_at: string
@@ -6154,6 +6170,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      atualizar_status_ferias_interno: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       bulk_update_location_queues_after_allocation: {
         Args: { p_allocations: Json }
         Returns: Json
@@ -6241,6 +6261,10 @@ export type Database = {
         Args: { _ano: number; _imovel_id: string }
         Returns: number
       }
+      despesas_gerar_encargos_imovel_interno: {
+        Args: { _ano: number; _imovel_id: string }
+        Returns: number
+      }
       despesas_gerar_encargos_veiculo: {
         Args: { _ano: number; _veiculo_id: string }
         Returns: number
@@ -6254,6 +6278,10 @@ export type Database = {
         Returns: Json
       }
       despesas_gerar_lancamento_bem: {
+        Args: { _pagamento_id: string }
+        Returns: string
+      }
+      despesas_gerar_lancamento_bem_interno: {
         Args: { _pagamento_id: string }
         Returns: string
       }
@@ -6271,6 +6299,14 @@ export type Database = {
         Returns: number
       }
       despesas_montar_repasse: {
+        Args: {
+          _centro_custo_id: string
+          _competencia: string
+          _proprietario_id: string
+        }
+        Returns: string
+      }
+      despesas_montar_repasse_interno: {
         Args: {
           _centro_custo_id: string
           _competencia: string

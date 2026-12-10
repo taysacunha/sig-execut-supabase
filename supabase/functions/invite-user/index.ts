@@ -212,7 +212,7 @@ serve(async (req: Request) => {
         );
       }
 
-      console.log(`Resending invite for pending user ${email} - will delete and recreate`);
+      console.log(`Resending invite for pending user ${user_id} - will delete and recreate`);
       
       const oldUserId = existingUser.id;
 
@@ -277,7 +277,11 @@ serve(async (req: Request) => {
             const finalRole = role || existingRoleData?.role || 'collaborator';
             await adminClient.from("user_roles").insert({ user_id: newId, role: finalRole });
             await adminClient.from("user_profiles").insert({ user_id: newId, name: name || existingProfileData?.name || email });
-            const systemsToRestore = systems || existingSystemsData || [];
+            // Administradores com escopo limitado não alteram os acessos no reenvio:
+      // o convite recriado mantém exatamente os sistemas que o usuário já tinha.
+      const systemsToRestore = callerRole === "admin"
+        ? (existingSystemsData || [])
+        : (systems || existingSystemsData || []);
             if (systemsToRestore.length > 0) {
               const systemInserts = systemsToRestore.map((sys: any) => ({
                 user_id: newId,
@@ -357,7 +361,7 @@ serve(async (req: Request) => {
       );
     }
 
-    console.log(`Admin ${caller.email} creating user ${email} with role ${role}`);
+    console.log(`Admin ${caller.id} creating user with role ${role}`);
 
     // Verificar se já existe usuário com este email
     const { data: existingUsers, error: listError } = await adminClient.auth.admin.listUsers();
@@ -403,7 +407,7 @@ serve(async (req: Request) => {
     }
 
     // Criar usuário com inviteUserByEmail
-    console.log(`Inviting user ${email} with inviteUserByEmail`);
+    console.log("Inviting user with inviteUserByEmail");
     
     const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
       data: {
