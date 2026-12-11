@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { TrendingUp, TrendingDown, Minus, Star, Calendar, FileText, Handshake, Users, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -100,7 +100,7 @@ export function EvaluationDialog({
   const previousMonth = getPreviousMonth(yearMonth);
 
   const form = useForm<EvaluationFormData>({
-    resolver: zodResolver(evaluationSchema),
+    resolver: zodResolver(evaluationSchema) as unknown as Resolver<EvaluationFormData>,
     defaultValues: {
       broker_id: broker.id,
       is_launch: broker.is_launch ?? false,

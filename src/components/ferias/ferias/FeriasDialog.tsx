@@ -1,7 +1,7 @@
 import { useFeriasAntecipacoes, useFeriasRetornos } from "@/hooks/ferias/useFeriasAntecipacoes";
 import { diasGozoInterno, totalAntecipado } from "@/lib/feriasAntecipacoes";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { ExcecaoPeriodosSection, type GozoPeriodo } from "./ExcecaoPeriodosSection";
 import { resolverVendaConsolidada, validarVendaDividida } from "@/lib/feriasVenda";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -138,7 +138,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   const [selectedPeriodoKey, setSelectedPeriodoKey] = useState<string>("");
 
   const form = useForm<FeriasFormData>({
-    resolver: zodResolver(feriasSchema),
+    resolver: zodResolver(feriasSchema) as unknown as Resolver<FeriasFormData>,
     defaultValues: {
       colaborador_id: "",
       quinzena1_inicio: "",

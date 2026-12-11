@@ -53,7 +53,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -135,7 +135,7 @@ export default function Sales() {
   const [showValues, setShowValues] = useState(false);
 
   const form = useForm<SaleForm>({
-    resolver: zodResolver(saleSchema),
+    resolver: zodResolver(saleSchema) as unknown as Resolver<SaleForm>,
     defaultValues: {
       broker_id: "",
       sale_date: "",

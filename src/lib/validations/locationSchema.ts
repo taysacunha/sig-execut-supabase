@@ -41,7 +41,7 @@ export const locationSchema = z.object({
     .trim()
     .length(2, "Estado deve ter exatamente 2 caracteres (UF)"),
   location_type: z.enum(["internal", "external"], {
-    errorMap: () => ({ message: "Tipo de local inválido" }),
+    error: "Tipo de local inválido",
   }),
   shift_config_mode: z.enum(["weekday", "specific_date"]).optional(),
 });
