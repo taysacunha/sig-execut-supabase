@@ -35,7 +35,7 @@ export function ContasPermissoesTab({ users, selected, toggleUser, toggleAll, cl
     qc.invalidateQueries({ queryKey: ["despesas-contas-permissoes"] });
     qc.invalidateQueries({ queryKey: ["desp-lookup"] });
     toast.success("Permissões de contas atualizadas");
-  }, onError: (e: Error) => toast.error(e.message) });
+  }, onError: (e: Error) => toast.error(/row-level security/i.test(e.message) ? "Você não pode alterar as suas próprias permissões de conta. Peça a outro administrador." : e.message) });
   if (contas.error || permissoes.error) return <p className="text-destructive">Não foi possível carregar as contas: {(contas.error ?? permissoes.error)?.message}</p>;
   if (contas.isLoading || permissoes.isLoading) return <p className="text-muted-foreground">Carregando…</p>;
   const rows = contas.data ?? [];

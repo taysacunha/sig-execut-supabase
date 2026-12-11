@@ -206,7 +206,7 @@ export default function DespesasPermissoes() {
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["despesas-cc-perms-all"] }),
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao atualizar centro"),
+    onError: (e: any) => toast.error((/row-level security/i.test(e?.message ?? "") ? "Você não pode alterar as suas próprias permissões. Peça a outro administrador." : null) ?? e?.message ?? "Erro ao atualizar centro"),
   });
 
   const lote = useMutation({
@@ -248,7 +248,7 @@ export default function DespesasPermissoes() {
       toast.success("Centros atualizados");
       qc.invalidateQueries({ queryKey: ["despesas-cc-perms-all"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro no lote de centros"),
+    onError: (e: any) => toast.error((/row-level security/i.test(e?.message ?? "") ? "A seleção inclui você mesmo. Retire o seu usuário: suas permissões devem ser alteradas por outro administrador." : null) ?? e?.message ?? "Erro no lote de centros"),
   });
 
   // ------- Selection helpers -------

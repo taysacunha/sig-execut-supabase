@@ -141,15 +141,16 @@ serve(async (req: Request) => {
         .eq("user_id", caller.id)
         .eq("permission_type", "view_edit");
       adminScope = new Set((mySystems || []).map((r: any) => r.system_name));
-      const requested = (systems || []).map((s) => s.system_name);
-      if (requested.length === 0) {
+      // No reenvio os acessos enviados na requisição são ignorados: valem apenas os já gravados.
+      const requested = resend ? [] : (systems || []).map((s) => s.system_name);
+      if (!resend && requested.length === 0) {
         return new Response(
           JSON.stringify({ error: "Selecione pelo menos um sistema para o novo usuário." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const outOfScope = requested.filter((s) => !adminScope!.has(s));
-      if (!resend && outOfScope.length > 0) {
+      if (outOfScope.length > 0) {
         return new Response(
           JSON.stringify({ error: `Você só pode conceder acesso a sistemas em que é administrador. Fora do escopo: ${outOfScope.join(", ")}` }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -364,6 +365,30 @@ serve(async (req: Request) => {
       );
     }
 
+    email = email.trim().toLowerCase();
+    if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return new Response(
+        JSON.stringify({ error: "Informe um email válido" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Administradores só convidam endereços dos domínios da empresa.
+    // Endereços externos precisam ser convidados por um Super Administrador.
+    if (callerRole === "admin") {
+      const allowedDomains = (Deno.env.get("INVITE_ALLOWED_EMAIL_DOMAINS") || "execut.com.br")
+        .split(",")
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean);
+      const domain = email.split("@").pop() || "";
+      if (!allowedDomains.includes(domain)) {
+        return new Response(
+          JSON.stringify({ error: `Administradores só podem convidar emails da empresa (${allowedDomains.map((d) => "@" + d).join(", ")}). Para convidar um email externo, solicite a um Super Administrador.` }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     console.log(`Admin ${caller.id} creating user with role ${role}`);
 
     // Verificar se já existe usuário com este email
@@ -376,7 +401,7 @@ serve(async (req: Request) => {
       );
     }
 
-    const existingUser = existingUsers.users.find(u => u.email === email);
+    const existingUser = existingUsers.users.find(u => (u.email || "").toLowerCase() === email);
     
     let deletedPendingUser: { id: string; roleData: any; systemsData: any; profileData: any } | null = null;
 
