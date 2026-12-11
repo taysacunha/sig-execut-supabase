@@ -321,8 +321,11 @@ serve(async (req: Request) => {
         name: profileName,
       });
 
-      // Restaurar acesso a sistemas
-      const systemsToRestore = systems || existingSystemsData || [];
+      // Restaurar acesso a sistemas. Administradores com escopo limitado não alteram
+      // os acessos no reenvio: o convite mantém exatamente os sistemas já concedidos.
+      const systemsToRestore = callerRole === "admin"
+        ? (existingSystemsData || [])
+        : (systems || existingSystemsData || []);
       if (systemsToRestore.length > 0) {
         const systemInserts = systemsToRestore.map((sys: any) => ({
           user_id: newUserId,
