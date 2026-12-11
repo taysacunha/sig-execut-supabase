@@ -70,3 +70,5 @@
 - [x] Validar regras (38 testes, verificações SQL e diálogos em desktop/celular), registrar entrega em /dev (9h estimadas) e salvar alterações.
 
 - [ ] Conferir os dois fluxos de férias com usuário conectado — Supabase externo não permite disponibilizar sessão de teste; diálogos isolados e verificações transacionais foram validados.
+
+- [x] Atualizar Vitest para 4.1.12 e as dependências associadas; nova verificação sem vulnerabilidades conhecidas nas dependências de produção, 169 testes aprovados, compilação e tela de entrada conferidas; 0,5h registrada em /dev.
