@@ -16,7 +16,8 @@
 - [ ] Conferir a Etapa 7 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados e acesso anônimo validado na API real.
 - [x] Etapa 8 (5–6h): relatórios de horas extras para o contador (sem valores) e interno (com valores), mensal/vários meses e resumo anual, PDF e planilha; 86 testes, PDFs renderizados e fluxos visuais simulados aprovados; 5,5h estimadas.
 - [ ] Conferir a Etapa 8 com usuário conectado — sessão indisponível no Supabase externo; interface validada com dados simulados.
-- [ ] Etapa 9 (8–9h): validação completa, auditoria e registro /dev; registrar também cada etapa entregue.
+- [x] Etapa 9 (8–9h): 169 testes do projeto aprovados (88 do módulo), seis suítes transacionais com reversão e auditoria estrutural de permissões aprovadas; sete abas conferidas em computador/celular com dados simulados, sem alterações nem erros de console; registro /dev de 8,5h estimadas.
+- [ ] Homologação autenticada da Escala de Trabalho por Rhanna/Germana — a sessão de teste foi recusada por se tratar de Supabase externo; conferir criar/reabrir grupo, alocar/transferir, confirmar/desfazer presença, baixar/pagar/estornar e emitir documentos reais. As pendências autenticadas das etapas acima continuam abertas.
 
 - [x] Implementar PDF em grade dos dados preenchidos dos formulários anuais, respeitando filtros e datas cadastradas.
 - [x] Validar relatório e paginação (3 testes, 6 páginas conferidas sem cortes/sobreposições); registrar entrega em /dev (2h estimadas).

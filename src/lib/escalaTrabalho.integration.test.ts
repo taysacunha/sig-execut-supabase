@@ -121,4 +121,25 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
     expect([horas.error?.code, baixa.error?.code]).toEqual(["42501", "42501"]);
     expect([horas.data, baixa.data]).toEqual([null, null]);
   });
+  it("não permite estornar origens ou baixas sem autenticação", async () => {
+    const horas = await db.rpc("escala_trabalho_estornar_horas", {
+      p_origens: [fakeId], p_justificativa: "Teste de acesso anônimo",
+    });
+    const baixas = await db.rpc("escala_trabalho_estornar_baixas", {
+      p_baixas: [fakeId], p_justificativa: "Teste de acesso anônimo",
+    });
+    expect([horas.error?.code, baixas.error?.code]).toEqual(["42501", "42501"]);
+    expect([horas.data, baixas.data]).toEqual([null, null]);
+  });
+  it("não permite pagar, editar ou desfazer quitação sem autenticação", async () => {
+    for (const status of ["pago", "pendente", "estornado"]) {
+      const { data, error } = await db.rpc("escala_trabalho_atualizar_pagamento", {
+        p_quitacao: fakeId, p_esperado: "pendente", p_status: status,
+        p_data: status === "pago" ? "2026-11-20" : null,
+        p_justificativa: "Teste de acesso anônimo",
+      });
+      expect(error?.code).toBe("42501");
+      expect(data).toBeNull();
+    }
+  });
 });
