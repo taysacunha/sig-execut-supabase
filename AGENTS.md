@@ -46,6 +46,5 @@
 - Permission lookups answer only for the caller, admins or internal jobs; always pass `auth.uid()`.
 - `despesas-scheduler` requires the one-time `x-scheduler-token` its cron job stores; never expose it without that check.
 - Log ids only, never emails, names or user metadata; pass CSV text through `neutralizarFormulaCsv`.
-- Self-service grants are blocked by restrictive policies on permission tables (only a super admin may write a row for their own user id); keep them when adding permission tables.
-- Direct client writes to `ferias_folgas_creditos` are validated by trigger (one-day folga credit tied to a scheduled folga, immutable identity fields); vacation credits are created only by definer RPCs.
-- `invite-user` ignores request-supplied systems on resend for scoped admins and limits scoped admins to `INVITE_ALLOWED_EMAIL_DOMAINS` (default company domain); never widen either without the scope check.
+- `invite-user` ignores request-supplied systems on resend for scoped admins; never widen it without the scope check.
+- By owner decision, admins may invite any email, admins may edit their own Despesas cost-center and bank-account permissions, and Férias editors create day-off credits freely; do not add restrictions there.

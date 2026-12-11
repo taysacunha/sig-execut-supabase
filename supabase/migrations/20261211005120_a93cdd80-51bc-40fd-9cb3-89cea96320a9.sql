@@ -1,0 +1,6 @@
+DROP POLICY IF EXISTS despesas_cc_perm_sem_autoconcessao_ins ON public.despesas_centros_custo_permissoes;
+DROP POLICY IF EXISTS despesas_cc_perm_sem_autoconcessao_upd ON public.despesas_centros_custo_permissoes;
+DROP POLICY IF EXISTS contas_perm_sem_autoconcessao_ins ON public.despesas_contas_bancarias_permissoes;
+DROP POLICY IF EXISTS contas_perm_sem_autoconcessao_upd ON public.despesas_contas_bancarias_permissoes;
+DROP TRIGGER IF EXISTS ferias_folgas_creditos_validar_trg ON public.ferias_folgas_creditos;
+DROP FUNCTION IF EXISTS public.ferias_folgas_creditos_validar();

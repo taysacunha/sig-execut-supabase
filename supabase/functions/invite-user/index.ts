@@ -373,22 +373,6 @@ serve(async (req: Request) => {
       );
     }
 
-    // Administradores só convidam endereços dos domínios da empresa.
-    // Endereços externos precisam ser convidados por um Super Administrador.
-    if (callerRole === "admin") {
-      const allowedDomains = (Deno.env.get("INVITE_ALLOWED_EMAIL_DOMAINS") || "execut.com.br")
-        .split(",")
-        .map((d) => d.trim().toLowerCase())
-        .filter(Boolean);
-      const domain = email.split("@").pop() || "";
-      if (!allowedDomains.includes(domain)) {
-        return new Response(
-          JSON.stringify({ error: `Administradores só podem convidar emails da empresa (${allowedDomains.map((d) => "@" + d).join(", ")}). Para convidar um email externo, solicite a um Super Administrador.` }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    }
-
     console.log(`Admin ${caller.id} creating user with role ${role}`);
 
     // Verificar se já existe usuário com este email
