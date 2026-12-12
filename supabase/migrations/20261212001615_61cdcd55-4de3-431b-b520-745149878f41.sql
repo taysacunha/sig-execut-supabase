@@ -1,0 +1,4 @@
+INSERT INTO public.dev_tracker_log (occurred_on, system_name, title, change_type, hours, description, source)
+VALUES ('2026-12-11', 'infraestrutura', 'Correções de segurança: relatórios, consultas de permissão e contas desativadas', 'correcao', 1.5,
+'Relatórios de escalas e vendas deixaram de responder sem login e passaram a seguir as regras de acesso de cada sistema. Consultas de papel, sistemas liberados, permissão de edição e nome respondem apenas sobre o próprio usuário (administradores consultam todos). Usuários desativados perdem os acessos imediatamente, mesmo com sessão aberta. Atualização de status de férias restrita a quem edita, com rotina diária para manter os status em dia. Recálculo de saldo de placas tornou-se apenas interno. 20 chamadas sem login conferidas na API real.',
+'assistant');

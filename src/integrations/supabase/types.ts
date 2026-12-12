@@ -6197,6 +6197,7 @@ export type Database = {
         Args: { p_solicitacao_id: string }
         Returns: Json
       }
+      conta_ativa: { Args: { _user_id: string }; Returns: boolean }
       delete_weekly_stats_for_period: {
         Args: { p_end_date: string; p_start_date: string }
         Returns: Json

@@ -44,6 +44,9 @@
 ## Security hardening
 - Privileged routines live in `*_interno` functions without client grants; public wrappers check tab permission and cost-center scope first.
 - Permission lookups answer only for the caller, admins or internal jobs; always pass `auth.uid()`.
+- Role and system-access helpers also require `conta_ativa`; deactivation is a ban, so stored roles alone must never grant access.
+- Read-only report RPCs run as security invoker with no anonymous grant, so table RLS decides what each caller sees.
+- `atualizar_status_ferias` only writes for Férias editors; a daily cron runs the internal routine for everyone else.
 - `despesas-scheduler` requires the one-time `x-scheduler-token` its cron job stores; never expose it without that check.
 - Log ids only, never emails, names or user metadata; pass CSV text through `neutralizarFormulaCsv`.
 - `invite-user` ignores request-supplied systems on resend for scoped admins; never widen it without the scope check.
