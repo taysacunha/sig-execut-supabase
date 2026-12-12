@@ -2594,6 +2594,7 @@ export type Database = {
           created_by: string | null
           dia: string
           estorno_justificativa: string | null
+          grupo_baixa_id: string | null
           id: string
           justificativa: string
           minutos: number
@@ -2613,6 +2614,7 @@ export type Database = {
           created_by?: string | null
           dia: string
           estorno_justificativa?: string | null
+          grupo_baixa_id?: string | null
           id?: string
           justificativa: string
           minutos: number
@@ -2631,6 +2633,7 @@ export type Database = {
           created_by?: string | null
           dia?: string
           estorno_justificativa?: string | null
+          grupo_baixa_id?: string | null
           id?: string
           justificativa?: string
           minutos?: number
@@ -6419,6 +6422,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      escala_trabalho_baixar_total: {
+        Args: {
+          p_chave: string
+          p_colaborador: string
+          p_dia: string
+          p_justificativa: string
+          p_minutos: number
+          p_modo: string
+          p_motivo: string
+          p_origem: string
+        }
+        Returns: number
+      }
       escala_trabalho_cancelar_alocacoes: {
         Args: { p_alocacoes: string[]; p_justificativa: string }
         Returns: number
@@ -6470,6 +6486,10 @@ export type Database = {
       escala_trabalho_estornar_horas: {
         Args: { p_justificativa: string; p_origens: string[] }
         Returns: undefined
+      }
+      escala_trabalho_excluir_definitivo: {
+        Args: { p_colaborador: string; p_justificativa: string }
+        Returns: Json
       }
       escala_trabalho_exigir_edicao: {
         Args: Record<PropertyKey, never>
