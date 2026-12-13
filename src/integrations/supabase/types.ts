@@ -6432,6 +6432,7 @@ export type Database = {
           p_modo: string
           p_motivo: string
           p_origem: string
+          p_origens?: string[]
         }
         Returns: number
       }

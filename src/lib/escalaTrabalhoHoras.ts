@@ -20,10 +20,11 @@ export const MOTIVOS_BAIXA = [
   { valor: "trabalho_sabado", nome: "Trabalho no sábado" },
   { valor: "folga", nome: "Folga" },
   { valor: "saida_antecipada", nome: "Saída antecipada" },
+  { valor: "desconto_folha", nome: "Desconto em folha" },
   { valor: "outros", nome: "Outros" },
 ] as const;
 
-const ROTULOS: Record<string, string> = { ...Object.fromEntries([...MOTIVOS_DEBITO, ...MOTIVOS_CREDITO, ...MOTIVOS_BAIXA].map(m => [m.valor, m.nome])), pagamento_he: "Pagamento de HE" };
+const ROTULOS: Record<string, string> = { ...Object.fromEntries([...MOTIVOS_DEBITO, ...MOTIVOS_CREDITO, ...MOTIVOS_BAIXA].map(m => [m.valor, m.nome])), abatimento: "Abatimento de créditos e débitos", pagamento_he: "Pagamento de HE" };
 export const nomeMotivo = (motivo: string) => ROTULOS[motivo] ?? motivo;
 export const nomeNatureza = (natureza: string) => natureza === "debito" ? "Horas devidas" : "Horas extras / crédito";
 const STATUS: Record<string, string> = { ativo: "Ativo", estornado: "Estornado", pendente: "Pendente", pago: "Pago" };
@@ -90,7 +91,7 @@ export function totaisQuitacao(quitacaoId: string, baixas: BaixaHoras[]) {
 }
 
 export function motivosBaixaPara(natureza: string) {
-  const permitidos = natureza === "debito" ? ["trabalho_sabado", "outros"] : ["folga", "saida_antecipada", "outros"];
+  const permitidos = natureza === "debito" ? ["trabalho_sabado", "desconto_folha", "outros"] : ["folga", "saida_antecipada", "outros"];
   return MOTIVOS_BAIXA.filter(m => permitidos.includes(m.valor));
 }
 

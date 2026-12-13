@@ -119,3 +119,12 @@ export const useConfirmarPresenca = () => useAcao<ConfirmarPresenca, number>(d =
 }));
 export const useDesfazerPresenca = () => useAcao<{ alocacoes: string[]; justificativa: string }, number>(d =>
   supabase.rpc("escala_trabalho_desfazer_presenca", { p_alocacoes: d.alocacoes, p_justificativa: d.justificativa }));
+
+export interface BaixarTotal { chave: string; colaborador: string; modo: string; origem: string | null; dia: string; minutos: number; motivo: string; justificativa: string; origens: string[] }
+export const useBaixarTotal = () => useAcao<BaixarTotal, number>(d => supabase.rpc("escala_trabalho_baixar_total", {
+  p_chave: d.chave, p_colaborador: d.colaborador, p_modo: d.modo, p_origem: d.origem,
+  p_dia: d.dia, p_minutos: d.minutos, p_motivo: d.motivo, p_justificativa: d.justificativa, p_origens: d.origens,
+}));
+export const useExcluirDefinitivo = () => useAcao<{ colaborador: string; justificativa: string }>(d => supabase.rpc("escala_trabalho_excluir_definitivo", {
+  p_colaborador: d.colaborador, p_justificativa: d.justificativa,
+}));

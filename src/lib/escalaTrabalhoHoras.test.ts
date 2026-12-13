@@ -52,7 +52,7 @@ describe("baixas parciais e prevenção de reuso", () => {
     expect(minutosRestantes(origem({ status: "estornado" }), [])).toBe(0);
   });
   it("débito usa trabalho no sábado; crédito usa folga ou saída antecipada", () => {
-    expect(motivosBaixaPara("debito").map(m => m.valor)).toEqual(["trabalho_sabado", "outros"]);
+    expect(motivosBaixaPara("debito").map(m => m.valor)).toEqual(["trabalho_sabado", "desconto_folha", "outros"]);
     expect(motivosBaixaPara("credito").map(m => m.valor)).toEqual(["folga", "saida_antecipada", "outros"]);
   });
 });

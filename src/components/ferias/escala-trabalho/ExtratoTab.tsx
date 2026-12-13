@@ -11,12 +11,13 @@ import { useAuditoriaExtrato, useEscalaTrabalhoMovimentos, usePresencasColaborad
 import { formatarDia, formatarMinutos, type Alocacao } from "@/lib/escalaTrabalhoCalendario";
 import { filtrarExtrato, montarExtrato, saldoTotal, type CategoriaExtrato, type EventoExtrato } from "@/lib/escalaTrabalhoExtrato";
 import { formatarDinheiro, minutosRestantes, nomeStatus, totaisQuitacao, type BaixaHoras, type HoraLancada, type QuitacaoHe } from "@/lib/escalaTrabalhoHoras";
-import CompensacaoDialog from "./CompensacaoDialog";
+import BaixaHorasDialog from "./BaixaHorasDialog";
+import ExcluirDefinitivoDialog, { type AlvoExclusao } from "./ExcluirDefinitivoDialog";
+import { useUserRole } from "@/hooks/useUserRole";
 import CorrecaoMovimentoDialog, { type AlvoCorrecao } from "./CorrecaoMovimentoDialog";
 import DesfazerPresencaDialog from "./DesfazerPresencaDialog";
 import EstornoMovimentoDialog, { type AlvoEstorno } from "./EstornoMovimentoDialog";
 import LancamentoHorasDialog from "./LancamentoHorasDialog";
-import PagamentoHeDialog from "./PagamentoHeDialog";
 import PagamentoStatusDialog, { type AcaoPagamento, type AlvoPagamento } from "./PagamentoStatusDialog";
 
 const ROTULOS: Record<CategoriaExtrato, string> = {
@@ -36,12 +37,14 @@ function IconeEvento({ categoria }: { categoria: CategoriaExtrato }) {
 }
 
 export default function ExtratoTab({ editar }: { editar: boolean }) {
+  const { isSuperAdmin } = useUserRole();
+  const [excluir, setExcluir] = useState<AlvoExclusao>(null);
   const movimentos = useEscalaTrabalhoMovimentos(); const estrutura = useEscalaTrabalhoGrupos();
   const [colaborador, setColaborador] = useState(""); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
   const [categoria, setCategoria] = useState("todos"); const [busca, setBusca] = useState(""); const [ordem, setOrdem] = useState("recentes");
   const [limite, setLimite] = useState(25); const [novo, setNovo] = useState(false);
   const [corrigir, setCorrigir] = useState<AlvoCorrecao>(null); const [compensar, setCompensar] = useState<HoraLancada | null>(null);
-  const [pagar, setPagar] = useState<HoraLancada | null>(null); const [estornar, setEstornar] = useState<AlvoEstorno>(null);
+  const [estornar, setEstornar] = useState<AlvoEstorno>(null);
   const [pagamento, setPagamento] = useState<AlvoPagamento>(null); const [desfazerPresenca, setDesfazerPresenca] = useState<Alocacao | null>(null);
   const presencas = usePresencasColaborador(colaborador, !!colaborador);
   const pessoas = useMemo(() => [...(estrutura.data?.colaboradores ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), [estrutura.data]);
@@ -75,13 +78,12 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
     const h = evento.origem; const b = evento.baixa; const q = evento.quitacao; const a = evento.alocacao;
     if (evento.categoria === "lancamento" && h?.status === "ativo") return <>
       <Button size="sm" variant="outline" onClick={() => setCorrigir({ tipo: "origem", origem: h, nome: pessoa?.nome ?? "Colaborador", vinculadoPresenca: origemVinculada(h), dependentesAtivos: baixas.filter(x => x.origem_id === h.id && x.status === "ativo").length })}>Corrigir</Button>
-      <Button size="sm" variant="outline" disabled={!minutosRestantes(h, baixas)} onClick={() => setCompensar(h)}>Dar baixa</Button>
-      {h.natureza === "credito" && <Button size="sm" variant="outline" disabled={!minutosRestantes(h, baixas)} onClick={() => setPagar(h)}>Preparar HE</Button>}
+      <Button size="sm" variant="outline" disabled={!minutosRestantes(h, baixas)} onClick={() => setCompensar(h)}>Dar baixa / Quitar</Button>
       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "origem", id: h.id, titulo: `${pessoa?.nome ?? "Colaborador"}, ${formatarMinutos(h.minutos)}`, detalhe: origemVinculada(h) ? "Este lançamento está vinculado à presença; desfaça a presença para estornar os movimentos juntos." : "O saldo deixará de contar." })}>Estornar</Button>
     </>;
     if (evento.categoria === "baixa" && b?.status === "ativo" && h) return <>
-      <Button size="sm" variant="outline" onClick={() => setCorrigir({ tipo: "baixa", baixa: b, origem: h, nome: pessoa?.nome ?? "Colaborador", vinculadoPresenca: baixaVinculada(b) })}>Corrigir</Button>
-      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "baixa", id: b.id, titulo: `${pessoa?.nome ?? "Colaborador"}, ${formatarMinutos(b.minutos)}`, detalhe: baixaVinculada(b) ? "Esta baixa pertence a uma presença; desfaça a presença para estornar os movimentos juntos." : "Os minutos voltarão à origem." })}>Desfazer</Button>
+      <Button size="sm" variant="outline" disabled={!!b.grupo_baixa_id} onClick={() => setCorrigir({ tipo: "baixa", baixa: b, origem: h, nome: pessoa?.nome ?? "Colaborador", vinculadoPresenca: baixaVinculada(b) })}>Corrigir</Button>
+      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "baixa", id: b.id, titulo: `${pessoa?.nome ?? "Colaborador"}, ${formatarMinutos(b.minutos)}`, detalhe: baixaVinculada(b) ? "Esta baixa pertence a uma presença; desfaça a presença para estornar os movimentos juntos." : b.grupo_baixa_id ? "Toda a operação em conjunto, inclusive o outro lado do abatimento, será desfeita e os minutos voltarão às origens." : "Os minutos voltarão à origem." })}>Desfazer</Button>
     </>;
     if (evento.categoria === "preparacao_he" && q && q.status !== "estornado") return <>
       {q.status === "pendente" ? <Button size="sm" onClick={() => abrirPagamento(q, "pagar")}>Informar pagamento</Button> : <><Button size="sm" variant="outline" onClick={() => abrirPagamento(q, "editar")}>Editar data</Button><Button size="sm" variant="outline" onClick={() => abrirPagamento(q, "desfazer")}>Desfazer pago</Button></>}
@@ -111,7 +113,7 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
           <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">HE pendente</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatarMinutos(extrato.saldoFinal.pendente)}</p><p className="text-xs text-muted-foreground">Reservada, sem poder ser usada</p></CardContent></Card>
           <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Valores de HE</CardTitle></CardHeader><CardContent><p className="text-sm"><strong>{formatarDinheiro(extrato.valorPendente)}</strong> pendentes</p><p className="text-sm"><strong>{formatarDinheiro(extrato.valorPago)}</strong> pagos</p><p className="mt-1 text-xs text-muted-foreground">Saldo líquido: {formatarSaldo(saldoTotal(extrato.saldoFinal))}</p></CardContent></Card>
         </div>
-        <Alert><AlertDescription>O saldo de cada item considera toda a cadeia de operações, inclusive as ocultas pelos filtros. Estornos criam novos eventos; nada é apagado e os saldos salvos nos sábados anteriores não mudam.</AlertDescription></Alert>
+        <Alert><AlertDescription>O saldo de cada item considera toda a cadeia de operações, inclusive as ocultas pelos filtros. Estornos criam novos eventos e preservam o histórico; somente o superadmin pode excluir definitivamente registros de teste. Os saldos salvos nos sábados anteriores não mudam.</AlertDescription></Alert>
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{filtrados.length} evento(s) no filtro</h3><Badge variant="outline">{pessoa?.nome}</Badge></div>
         {!filtrados.length ? <Card><CardContent className="py-10 text-center text-muted-foreground">Nenhum movimento encontrado para os filtros selecionados.</CardContent></Card> : <ol className="relative ml-2 space-y-4 border-l pl-5">
           {filtrados.slice(0, limite).map(evento => <li key={evento.id} className="relative">
@@ -127,10 +129,11 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
         {filtrados.length > limite && <div className="text-center"><Button variant="outline" onClick={() => setLimite(n => n + 25)}>Mostrar mais 25 eventos<ChevronDown className="ml-2 h-4 w-4" /></Button></div>}
       </>}
 
+    {isSuperAdmin && colaborador && <Button variant="destructive" onClick={() => setExcluir({ id: colaborador, nome: pessoa?.nome ?? "Colaborador" })}>Excluir registros definitivamente (Superadmin)</Button>}
     <LancamentoHorasDialog open={novo} onOpenChange={setNovo} colaboradores={estrutura.data?.colaboradores ?? []} grupos={estrutura.data?.grupos ?? []} membros={estrutura.data?.membros ?? []} inicial={{ colaborador }} />
     <CorrecaoMovimentoDialog alvo={corrigir} baixas={baixas} onClose={() => setCorrigir(null)} />
-    <CompensacaoDialog origem={compensar} restante={compensar ? minutosRestantes(compensar, baixas) : 0} nome={pessoa?.nome ?? "Colaborador"} onClose={() => setCompensar(null)} />
-    <PagamentoHeDialog origem={pagar} restante={pagar ? minutosRestantes(pagar, baixas) : 0} nome={pessoa?.nome ?? "Colaborador"} onClose={() => setPagar(null)} />
+    <BaixaHorasDialog alvo={compensar ? { colaborador, nome: pessoa?.nome ?? "Colaborador", horas: horas.filter(h => h.colaborador_id === colaborador), origem: compensar } : null} baixas={baixas} onClose={() => setCompensar(null)} />
+    <ExcluirDefinitivoDialog alvo={excluir} onClose={() => setExcluir(null)} />
     <EstornoMovimentoDialog alvo={estornar} onClose={() => setEstornar(null)} />
     <PagamentoStatusDialog alvo={pagamento} onClose={() => setPagamento(null)} />
     <DesfazerPresencaDialog alocacao={desfazerPresenca} onClose={() => setDesfazerPresenca(null)} />

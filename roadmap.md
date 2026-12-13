@@ -72,3 +72,9 @@
 - [ ] Conferir os dois fluxos de férias com usuário conectado — Supabase externo não permite disponibilizar sessão de teste; diálogos isolados e verificações transacionais foram validados.
 
 - [x] Atualizar Vitest para 4.1.12 e as dependências associadas; nova verificação sem vulnerabilidades conhecidas nas dependências de produção, 169 testes aprovados, compilação e tela de entrada conferidas; 0,5h registrada em /dev.
+
+## Reformulação — Horas e baixas
+- [ ] Agrupar por colaborador com totais e detalhamento por origem/data.
+- [ ] Unificar baixas e pagamento; distribuir consumo por origem e garantir estorno completo.
+- [ ] Disponibilizar exclusão definitiva restrita ao superadmin, com confirmação e limpeza segura das dependências.
+- [ ] Validar testes, telas, registro /dev e salvar entrega.
