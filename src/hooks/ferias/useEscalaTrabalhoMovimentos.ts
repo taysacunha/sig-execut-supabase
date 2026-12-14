@@ -71,6 +71,7 @@ function useAcao<T, R = unknown>(executar: (dados: T) => PromiseLike<{ data: R |
       await Promise.all([
         cliente.invalidateQueries({ queryKey: [MOVIMENTOS] }),
         cliente.invalidateQueries({ queryKey: [CALENDARIO] }),
+        cliente.invalidateQueries({ queryKey: ["escala-trabalho-estrutura"] }),
       ]);
     },
   });

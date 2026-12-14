@@ -1,16 +1,19 @@
-import { minutosRestantes, type BaixaHoras, type HoraLancada } from "./escalaTrabalhoHoras";
+import { minutosRestantes, type BaixaHoras, type HoraLancada, type QuitacaoHe } from "./escalaTrabalhoHoras";
 
-export function resumoHoras(horas: HoraLancada[], baixas: BaixaHoras[]) {
+export function resumoHoras(horas: HoraLancada[], baixas: BaixaHoras[], quitacoes: QuitacaoHe[] = []) {
   return horas.reduce((r, h) => {
     if (h.status !== "ativo") return r;
     const livre = minutosRestantes(h, baixas);
     if (h.natureza === "credito") {
       r.credito += livre; r.creditoLancado += h.minutos;
-      r.reservado += baixas.filter(b => b.origem_id === h.id && b.tipo === "pagamento_he" && b.status === "ativo").reduce((s, b) => s + b.minutos, 0);
+      for (const b of baixas.filter(b => b.origem_id === h.id && b.tipo === "pagamento_he" && b.status === "ativo")) {
+        if (quitacoes.find(q => q.id === b.quitacao_id)?.status === "pago") r.pago += b.minutos;
+        else r.reservado += b.minutos;
+      }
     } else { r.debito += livre; r.debitoLancado += h.minutos; }
     r.liquido = r.credito - r.debito;
     return r;
-  }, { credito: 0, debito: 0, creditoLancado: 0, debitoLancado: 0, reservado: 0, liquido: 0 });
+  }, { credito: 0, debito: 0, creditoLancado: 0, debitoLancado: 0, reservado: 0, pago: 0, liquido: 0 });
 }
 
 /** Distribuição apenas para prévia; o banco repete a conferência sob trava por colaborador. */

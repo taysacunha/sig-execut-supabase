@@ -31,7 +31,7 @@ export default function HorasTab({ editar }: { editar: boolean }) {
     return ids.map(id => {
       const pessoa = pessoas.find(c => c.id === id); const nome = pessoa?.nome ?? "Colaborador não encontrado";
       const horas = filtradas.filter(h => h.colaborador_id === id).sort((a, b) => a.dia.localeCompare(b.dia) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-      return { id, nome, unidade: pessoa?.unidade, setor: pessoa?.setor, horas, resumo: resumoHoras(horas, movimentos.data?.baixas ?? []), busca: `${nome} ${pessoa?.unidade ?? ""} ${pessoa?.setor ?? ""} ${horas.map(h => h.justificativa).join(" ")}` };
+      return { id, nome, unidade: pessoa?.unidade, setor: pessoa?.setor, horas, resumo: resumoHoras(horas, movimentos.data?.baixas ?? [], movimentos.data?.quitacoes ?? []), busca: `${nome} ${pessoa?.unidade ?? ""} ${pessoa?.setor ?? ""} ${horas.map(h => h.justificativa).join(" ")}` };
     }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }, [movimentos.data, estrutura.data, natureza, situacao, de, ate]);
   const tabela = useTableControls({ data: linhas, searchField: "busca" }); const pagina = Math.min(tabela.currentPage, Math.max(1, tabela.totalPages));
@@ -54,7 +54,7 @@ export default function HorasTab({ editar }: { editar: boolean }) {
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm"><span>Créditos lançados: <strong>{formatarMinutos(r.creditoLancado)}</strong></span><span>Débitos lançados: <strong>{formatarMinutos(r.debitoLancado)}</strong></span></div>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t bg-muted/30 px-4 py-3 text-sm">
-          <span>Crédito disponível: <strong className="text-primary">{formatarMinutos(r.credito)}</strong></span><span>Deve: <strong className="text-destructive">{formatarMinutos(r.debito)}</strong></span><span>Reservado para HE: <strong>{formatarMinutos(r.reservado)}</strong></span><Badge variant="outline">Saldo líquido disponível: {r.liquido < 0 ? "devedor" : r.liquido > 0 ? "credor" : "zerado"} {formatarMinutos(Math.abs(r.liquido))}</Badge>
+          <span>Crédito disponível: <strong className="text-primary">{formatarMinutos(r.credito)}</strong></span><span>Deve: <strong className="text-destructive">{formatarMinutos(r.debito)}</strong></span><span>HE pendente: <strong>{formatarMinutos(r.reservado)}</strong></span><span>HE paga: <strong>{formatarMinutos(r.pago)}</strong></span><Badge variant="outline">Saldo líquido disponível: {r.liquido < 0 ? "devedor" : r.liquido > 0 ? "credor" : "zerado"} {formatarMinutos(Math.abs(r.liquido))}</Badge>
           {editar && <Button size="sm" variant="outline" className="sm:ml-auto" disabled={!r.credito && !r.debito} onClick={() => setBaixar({ colaborador: c.id, nome: c.nome, horas: c.horas })}>Dar baixa / Quitar total</Button>}
         </div>
         {aberto && <div id={`horas-${c.id}`} className="space-y-3 border-t p-4"><p className="text-xs text-muted-foreground">Cada origem mantém sua própria quantidade, saldo e histórico. Baixas em conjunto são desfeitas integralmente; pagamentos são desfeitos pela quitação.</p>{c.horas.map(h => {

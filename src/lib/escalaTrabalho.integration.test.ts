@@ -44,6 +44,19 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
     expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });
+  it("não permite baixa em conjunto sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_baixar_total", {
+      p_chave: fakeId, p_colaborador: fakeId, p_modo: "abatimento", p_origem: null, p_origens: [fakeId],
+      p_dia: "2026-12-12", p_minutos: 60, p_motivo: "abatimento", p_justificativa: "Teste de acesso anônimo",
+    });
+    expect(error?.code).toBe("42501"); expect(data).toBeNull();
+  });
+  it("não permite exclusão definitiva sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_excluir_definitivo", {
+      p_colaborador: fakeId, p_justificativa: "Teste de acesso anônimo",
+    });
+    expect(error?.code).toBe("42501"); expect(data).toBeNull();
+  });
   it("não permite compensar 2h sem autenticação", async () => {
     const { data, error } = await db.rpc("escala_trabalho_compensar", {
       p_chave: fakeId, p_origem: fakeId, p_dia: "2026-11-19", p_minutos: 120,
