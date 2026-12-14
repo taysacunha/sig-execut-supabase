@@ -84,7 +84,8 @@
 - [x] Aviso ao salvar a prévia com colaboradores que ficarão pendentes ou serão salvos como exceção.
 - [x] Gerador respeitando segunda-feira, sábado/domingo e véspera de feriado; sugestões e 2º período também.
 - [x] Período da venda indicado no formulário anual (1º, 2º ou 5 + 5) e ajustável na prévia.
-- [ ] Mover para a segunda-feira as férias de 2027 fora da regra — aguardando decisão da Taysa: 29 datas cabem (até 7 dias, sem conflito), 22 não cabem sem conflito de setor; nada foi alterado no banco. Lista em Arquivos (ferias-2027-ajuste-para-segunda-feira.csv).
+- [x] Férias de 2027 fora da regra: movidas as 29 datas que cabem em segunda-feira permitida (sem conflito de setor).
+- [ ] 22 períodos de 2027 continuam fora da regra (5 em sábado/domingo) — Rhanna decide um a um no cadastro. Lista em Arquivos (ferias-2027-ajuste-para-segunda-feira.csv).
 - [x] 196 testes aprovados, conferência visual com dados simulados e registro em /dev (6h estimadas).
 - [ ] Carnaval e Sexta-feira Santa de 2027 não estão cadastrados em Feriados (não recorrentes) — a regra de véspera só enxerga feriados cadastrados.
 - [ ] Rhanna gerar novamente a prévia de 2027 para as 5 pendentes e cadastrar o formulário da Clarissa.
