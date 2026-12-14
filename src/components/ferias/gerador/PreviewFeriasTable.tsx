@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertTriangle, Users, Heart, CheckSquare, Square, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
@@ -21,6 +22,8 @@ interface PreviewFeriasTableProps {
   showConflicts?: boolean;
   onChangeDate?: (colaboradorId: string, periodo: 1 | 2, inicio: string) => void;
   onTogglePeriodoUnico?: (colaboradorId: string, on: boolean) => void;
+  /** Período do contador em que a venda é descontada: 1º, 2º ou 5 + 5 */
+  onChangeVenda?: (colaboradorId: string, periodo: 1 | 2 | 3) => void;
   /** Sugestões de resolução por colaborador (aba Com conflitos) */
   suggestions?: Record<string, SugestoesConflito[]>;
   onApplySuggestion?: (colaboradorId: string, periodo: 1 | 2, inicio: string, fim: string) => void;
@@ -77,6 +80,7 @@ export function PreviewFeriasTable({
   showConflicts = false,
   onChangeDate,
   onTogglePeriodoUnico,
+  onChangeVenda,
   suggestions,
   onApplySuggestion,
 }: PreviewFeriasTableProps) {
@@ -91,6 +95,8 @@ export function PreviewFeriasTable({
     const fim = periodo === 1 ? v.quinzena1_fim : v.quinzena2_fim;
     const emConflito = v.conflicts.some((c) => c.periodo === periodo && (c.tipo === "setor" || c.tipo === "substituto"));
     if (!onChangeDate) return formatPeriodo(inicio, fim);
+    const aviso = v.avisos_inicio?.find((a) => a.startsWith(`${periodo}º`));
+    const ajuste = v.ajustes_inicio?.find((a) => a.para === inicio);
     return (
       <div className={`space-y-1 rounded-md p-1 ${emConflito ? "bg-destructive/10 ring-1 ring-destructive/40" : ""}`}>
         <Input
@@ -103,6 +109,8 @@ export function PreviewFeriasTable({
         <div className={`text-xs ${emConflito ? "text-destructive font-medium" : "text-muted-foreground"}`}>
           {formatPeriodo(inicio, fim)} {emConflito ? "• em conflito" : "• ok"}
         </div>
+        {aviso && <div className="text-xs font-medium text-destructive">Fora da regra: {aviso.split(": ")[1]}. Será salva como exceção.</div>}
+        {ajuste && !aviso && <div className="text-xs text-muted-foreground">Pedido no formulário: {formatDate(ajuste.de)} ({ajuste.motivo}); ajustado.</div>}
       </div>
     );
   };
@@ -191,7 +199,24 @@ export function PreviewFeriasTable({
                       </TableCell>
                       <TableCell>
                         {vacation.vender_dias && vacation.dias_vendidos ? (
-                          <Badge variant="outline" className="text-xs whitespace-nowrap">{vacation.dias_vendidos} dias</Badge>
+                          <div className="space-y-1">
+                            <Badge variant="outline" className="text-xs whitespace-nowrap">{vacation.dias_vendidos} dias</Badge>
+                            {vacation.periodo_unico || !onChangeVenda ? (
+                              <div className="text-xs text-muted-foreground">{vacation.periodo_unico ? "período único" : vacation.quinzena_venda === 3 ? "5 + 5" : `${vacation.quinzena_venda}º período`}</div>
+                            ) : (
+                              <Select
+                                value={String(vacation.quinzena_venda === 3 && vacation.dias_vendidos !== 10 ? 2 : vacation.quinzena_venda || 2)}
+                                onValueChange={(val) => onChangeVenda(vacation.colaborador_id, Number(val) as 1 | 2 | 3)}
+                              >
+                                <SelectTrigger className="h-8 w-[118px] text-xs" aria-label={`Período da venda de ${vacation.colaborador_nome}`}><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="1">No 1º período</SelectItem>
+                                  <SelectItem value="2">No 2º período</SelectItem>
+                                  {vacation.dias_vendidos === 10 && <SelectItem value="3">5 em cada</SelectItem>}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-muted-foreground text-xs">—</span>
                         )}

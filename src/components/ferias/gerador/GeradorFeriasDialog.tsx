@@ -10,7 +10,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, Wand2, AlertTriangle, CheckCircle2, XCircle, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { generateVacations, saveGeneratedVacations, recheckVacationConflicts, GenerationResult, GeneratedVacation } from "@/lib/vacationGenerator";
+import { generateVacations, saveGeneratedVacations, recheckVacationConflicts, avisosInicio, GenerationResult, GeneratedVacation } from "@/lib/vacationGenerator";
+import { resumoSalvamento, type ResumoSalvamento } from "@/lib/geradorFeriasResumo";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { addDays, format, parseISO } from "date-fns";
 import { PreviewFeriasTable } from "./PreviewFeriasTable";
 import { sugerirResolucoes, aplicarJanela, type SugestoesConflito } from "@/lib/feriasConflitoSugestoes";
@@ -29,6 +34,8 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [selectedVacations, setSelectedVacations] = useState<Set<string>>(new Set());
+  const [aba, setAba] = useState("success");
+  const [confirmacao, setConfirmacao] = useState<ResumoSalvamento | null>(null);
 
   const { data: setores = [] } = useQuery({
     queryKey: ["ferias-setores-gerador"],
@@ -57,6 +64,8 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
       setGenerationResult(null);
       setSelectedVacations(new Set());
       setSetorFilter("all");
+      setAba("success");
+      setConfirmacao(null);
     }
   }, [open]);
 
@@ -75,20 +84,38 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
     }
   };
 
-  const handleSave = async () => {
-    if (!generationResult) return;
+  const resumo = useMemo(
+    () => (generationResult ? resumoSalvamento(generationResult, selectedVacations) : null),
+    [generationResult, selectedVacations],
+  );
+
+  // Antes de gravar, avisa quem ficará pendente e quem será salvo como exceção.
+  const handleSave = () => {
+    if (!resumo) return;
+    if (resumo.salvar.length === 0) { toast.error("Selecione pelo menos uma férias para salvar"); return; }
+    if (resumo.pendentes.length > 0 || resumo.excecoes.length > 0) { setConfirmacao(resumo); return; }
+    void salvar(resumo);
+  };
+
+  const revisarPendencias = () => {
+    const comConflito = confirmacao?.pendentes.some((p) => p.comConflito);
+    const naoProcessado = generationResult?.unprocessed.length && !generationResult.conflicts.length;
+    setAba(comConflito ? "conflicts" : naoProcessado ? "unprocessed" : confirmacao?.excecoes.length ? "conflicts" : "success");
+    setConfirmacao(null);
+  };
+
+  const salvar = async (r: ResumoSalvamento) => {
+    setConfirmacao(null);
     setIsSaving(true);
     try {
-      const vacationsToSave: GeneratedVacation[] = [
-        ...generationResult.success.filter(v => selectedVacations.has(v.colaborador_id)),
-        ...generationResult.conflicts.filter(v => selectedVacations.has(v.colaborador_id)),
-      ];
-      if (vacationsToSave.length === 0) { toast.error("Selecione pelo menos uma férias para salvar"); return; }
-      const { saved, errors } = await saveGeneratedVacations(vacationsToSave, true, anoReferencia);
+      const { saved, errors } = await saveGeneratedVacations(r.salvar, true, anoReferencia);
       if (errors.length > 0) {
         toast.error(`Salvo ${saved} férias. Erros: ${errors.join(", ")}`);
       } else {
         toast.success(`${saved} férias salvas com sucesso!`);
+        if (r.pendentes.length > 0) {
+          toast.warning(`${r.pendentes.length} formulário(s) continuam pendentes, sem férias geradas: ${r.pendentes.map((p) => p.colaborador_nome).join(", ")}.`, { duration: 15000 });
+        }
         queryClient.invalidateQueries({ queryKey: ["ferias-formularios"] });
         onSuccess();
         onOpenChange(false);
@@ -107,7 +134,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
       const success = prev.success.map(patch);
       const conflicts = prev.conflicts.map(patch);
       const all = [...success, ...conflicts];
-      const recheck = (v: GeneratedVacation) => ({ ...v, conflicts: recheckVacationConflicts(v, all, prev.context!) });
+      const recheck = (v: GeneratedVacation) => ({ ...v, conflicts: recheckVacationConflicts(v, all, prev.context!), avisos_inicio: avisosInicio(v, prev.context!) });
       return { ...prev, success: success.map(recheck), conflicts: conflicts.map(recheck) };
     });
   };
@@ -123,6 +150,10 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
   const handleApplySuggestion = (colaboradorId: string, periodo: 1 | 2, inicio: string, fim: string) => {
     applyPatch(colaboradorId, (v) => aplicarJanela(v, periodo, inicio, fim));
     toast.success("Sugestão aplicada. Conflitos recalculados.");
+  };
+
+  const handleChangeVenda = (colaboradorId: string, periodo: 1 | 2 | 3) => {
+    applyPatch(colaboradorId, (v) => ({ ...v, quinzena_venda: periodo }));
   };
 
   const suggestions = useMemo(() => {
@@ -240,7 +271,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
                 </div>
               </div>
 
-              <Tabs defaultValue="success" className="w-full">
+              <Tabs value={aba} onValueChange={setAba} className="w-full">
                 <TabsList className="grid w-full grid-cols-3">
                   <TabsTrigger value="success" className="gap-2"><CheckCircle2 className="h-4 w-4" />Sem Conflitos ({generationResult.success.length})</TabsTrigger>
                   <TabsTrigger value="conflicts" className="gap-2"><AlertTriangle className="h-4 w-4" />Com Conflitos ({generationResult.conflicts.length})</TabsTrigger>
@@ -249,7 +280,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
 
                 <TabsContent value="success" className="mt-4">
                   {generationResult.success.length > 0 ? (
-                    <PreviewFeriasTable vacations={generationResult.success} selectedIds={selectedVacations} onToggleSelection={toggleVacationSelection} onSelectAll={() => selectAll(generationResult.success)} onDeselectAll={() => deselectAll(generationResult.success)} onChangeDate={handleChangeDate} onTogglePeriodoUnico={handleTogglePeriodoUnico} />
+                    <PreviewFeriasTable vacations={generationResult.success} selectedIds={selectedVacations} onToggleSelection={toggleVacationSelection} onSelectAll={() => selectAll(generationResult.success)} onDeselectAll={() => deselectAll(generationResult.success)} onChangeDate={handleChangeDate} onTogglePeriodoUnico={handleTogglePeriodoUnico} onChangeVenda={handleChangeVenda} />
                   ) : <div className="text-center py-8 text-muted-foreground">Nenhuma férias gerada sem conflitos</div>}
                 </TabsContent>
 
@@ -259,9 +290,9 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
                       <Alert className="mb-4">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Férias com conflitos</AlertTitle>
-                        <AlertDescription>A coluna Conflitos mostra em qual período ocorre o choque e com quem. Altere a data de início do período em vermelho aqui mesmo (o fim é calculado em 15 dias, ou 30 se marcar "30 dias"); os conflitos são recalculados na hora. Abaixo de cada colaborador aparecem sugestões de datas livres nos dois sentidos (manter um e mover o outro); clique em uma data para aplicar. Se salvar com conflito, a férias será marcada como exceção.</AlertDescription>
+                        <AlertDescription>A coluna Conflitos mostra em qual período ocorre o choque e com quem. Altere a data de início do período em vermelho aqui mesmo (o fim é calculado em 15 dias, ou 30 se marcar "30 dias"); os conflitos são recalculados na hora. Abaixo de cada colaborador aparecem sugestões de datas livres nos dois sentidos (manter um e mover o outro); clique em uma data para aplicar. Os colaboradores desta aba começam desmarcados: se não forem marcados, as férias deles não são criadas e o formulário continua pendente. Se salvar com conflito, a férias será marcada como exceção.</AlertDescription>
                       </Alert>
-                      <PreviewFeriasTable vacations={generationResult.conflicts} selectedIds={selectedVacations} onToggleSelection={toggleVacationSelection} onSelectAll={() => selectAll(generationResult.conflicts)} onDeselectAll={() => deselectAll(generationResult.conflicts)} showConflicts onChangeDate={handleChangeDate} onTogglePeriodoUnico={handleTogglePeriodoUnico} suggestions={suggestions} onApplySuggestion={handleApplySuggestion} />
+                      <PreviewFeriasTable vacations={generationResult.conflicts} selectedIds={selectedVacations} onToggleSelection={toggleVacationSelection} onSelectAll={() => selectAll(generationResult.conflicts)} onDeselectAll={() => deselectAll(generationResult.conflicts)} showConflicts onChangeDate={handleChangeDate} onTogglePeriodoUnico={handleTogglePeriodoUnico} onChangeVenda={handleChangeVenda} suggestions={suggestions} onApplySuggestion={handleApplySuggestion} />
                     </>
                   ) : <div className="text-center py-8 text-muted-foreground">Nenhuma férias com conflitos</div>}
                 </TabsContent>
@@ -287,6 +318,9 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
           <div className="flex items-center justify-between w-full">
             <div className="text-sm text-muted-foreground">
               {generationResult && <span>{selectedVacations.size} férias selecionadas para salvar</span>}
+              {resumo && resumo.pendentes.length > 0 && (
+                <span className="ml-2 font-medium text-destructive">• {resumo.pendentes.length} ficarão pendentes</span>
+              )}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
@@ -299,6 +333,49 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
           </div>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog open={!!confirmacao} onOpenChange={(o) => { if (!o) setConfirmacao(null); }}>
+        <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              {confirmacao?.pendentes.length
+                ? `Atenção: ${confirmacao.pendentes.length} colaborador(es) ficarão sem férias geradas`
+                : `Atenção: ${confirmacao?.excecoes.length} férias serão salvas como exceção`}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm">
+                <p>Serão salvas <span className="font-medium text-foreground">{confirmacao?.salvar.length}</span> férias.</p>
+                {!!confirmacao?.pendentes.length && (
+                  <div>
+                    <p className="font-medium text-foreground">Não serão salvas — o formulário continuará como Pendente:</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {confirmacao.pendentes.map((p) => (
+                        <li key={p.colaborador_nome}><span className="font-medium text-foreground">{p.colaborador_nome}</span> — {p.motivo}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-2">Para incluí-los, volte, ajuste as datas até resolver o conflito ou marque o colaborador para salvar como exceção.</p>
+                  </div>
+                )}
+                {!!confirmacao?.excecoes.length && (
+                  <div>
+                    <p className="font-medium text-foreground">Serão salvas como exceção (com conflito ou data fora da regra):</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {confirmacao.excecoes.map((v) => <li key={v.colaborador_id}>{v.colaborador_nome}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={revisarPendencias}>Voltar e revisar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => confirmacao && void salvar(confirmacao)}>
+              {confirmacao?.pendentes.length ? `Salvar mesmo assim (${confirmacao.pendentes.length} pendentes)` : "Salvar como exceção"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

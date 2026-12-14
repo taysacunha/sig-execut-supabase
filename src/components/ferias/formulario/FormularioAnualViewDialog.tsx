@@ -1,3 +1,4 @@
+import { labelPeriodoVenda } from "@/lib/feriasVenda";
 import {
   Dialog,
   DialogContent,
@@ -259,7 +260,7 @@ export function FormularioAnualViewDialog({
               <span className="text-sm">Venda de dias</span>
             </div>
             {formulario.vender_dias && formulario.dias_vender ? (
-              <Badge variant="secondary">{formulario.dias_vender} dias</Badge>
+              <Badge variant="secondary">{formulario.dias_vender} dias{(formulario as any).quinzena_venda ? ` — ${labelPeriodoVenda((formulario as any).quinzena_venda)}` : ""}</Badge>
             ) : (
               <span className="text-sm text-muted-foreground">Não</span>
             )}

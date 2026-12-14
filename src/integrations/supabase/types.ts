@@ -4554,6 +4554,7 @@ export type Database = {
           periodo3_data: string | null
           periodo3_mes: number | null
           periodo3_quinzena: string | null
+          quinzena_venda: number | null
           status: string | null
           updated_at: string | null
           vender_dias: boolean | null
@@ -4579,6 +4580,7 @@ export type Database = {
           periodo3_data?: string | null
           periodo3_mes?: number | null
           periodo3_quinzena?: string | null
+          quinzena_venda?: number | null
           status?: string | null
           updated_at?: string | null
           vender_dias?: boolean | null
@@ -4603,6 +4605,7 @@ export type Database = {
           periodo3_data?: string | null
           periodo3_mes?: number | null
           periodo3_quinzena?: string | null
+          quinzena_venda?: number | null
           status?: string | null
           updated_at?: string | null
           vender_dias?: boolean | null

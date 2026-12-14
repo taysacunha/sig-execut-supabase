@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { getConcessivoInfo } from "@/lib/feriasConcessivo";
 import type { GeneratedVacation, GenerationContext } from "@/lib/vacationGenerator";
+import { lerRegrasInicio, motivoInicioBloqueado } from "@/lib/feriasRegrasInicio";
 
 export interface JanelaSugerida {
   inicio: string;
@@ -92,6 +93,7 @@ export function sugerirJanelas(params: {
 
   const bloquearJanDez = (ctx.rules?.["BLOQUEAR_JAN_DEZ"] ?? "true") === "true";
   const bloqueados = new Set(bloquearJanDez ? [1, 12] : []);
+  const regrasInicio = lerRegrasInicio(ctx.rules);
 
   let limIni = `${ano}-01-01`;
   let limFim = `${ano}-12-31`;
@@ -114,6 +116,7 @@ export function sugerirJanelas(params: {
     if (bloqueados.has(d.getMonth() + 1) || bloqueados.has(f.getMonth() + 1)) continue;
     const cand = { inicio: fmt(d), fim: fmt(f) };
     if (cand.inicio === inicio) continue;
+    if (motivoInicioBloqueado(cand.inicio, regrasInicio, ctx.feriados || [])) continue;
     if (outroPeriodo && sobrepoe(cand, outroPeriodo)) continue;
     if (ocupados.some((o) => sobrepoe(cand, o))) continue;
     validos.push({ ...cand, deslocamento: differenceInCalendarDays(d, base) });

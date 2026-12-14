@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { addDays, parseISO, format } from "date-fns";
 import { getConcessivoInfo, suggestSecondPeriod, periodsOverlap } from "@/lib/feriasConcessivo";
+import { iniciosDoMes, lerRegrasInicio, motivoInicioBloqueado, proximoInicioPermitido, type FeriadoRef, type RegrasInicio } from "@/lib/feriasRegrasInicio";
 
 export interface FormularioAnual {
   id: string;
@@ -15,6 +16,8 @@ export interface FormularioAnual {
   periodo_preferencia: number | null;
   vender_dias: boolean | null;
   dias_vender: number | null;
+  /** Período indicado para a venda: 1, 2 ou 3 (5 + 5). Nulo = 2º período. */
+  quinzena_venda?: number | null;
   observacao: string | null;
   data_inicio_preferencia: string | null;
   /** '15_15' (padrão) ou '30' (30 dias direto) */
@@ -59,6 +62,10 @@ export interface GeneratedVacation {
   /** Meses do formulário efetivamente usados e se o preferido foi atendido */
   meses_atendidos?: number[];
   preferencia_atendida?: boolean;
+  /** Datas do formulário que o gerador avançou para cumprir as regras de início */
+  ajustes_inicio?: { de: string; para: string; motivo: string }[];
+  /** Períodos cujo início (alterado manualmente) descumpre as regras; salvos como exceção */
+  avisos_inicio?: string[];
   q2_backup?: { inicio: string; fim: string; vender_dias: boolean; dias_vendidos: number; quinzena_venda: number };
 }
 
@@ -83,6 +90,27 @@ export interface GenerationContext {
   sectorToColabs: Record<string, string[]>;
   /** Regras do sistema (ex.: BLOQUEAR_JAN_DEZ) usadas nas sugestões de resolução */
   rules?: Record<string, string>;
+  /** Feriados cadastrados, usados nas regras de início */
+  feriados?: FeriadoRef[];
+}
+
+/** Períodos de uma férias da prévia cujo início descumpre as regras configuradas. */
+export function avisosInicio(v: GeneratedVacation, ctx: Pick<GenerationContext, "rules" | "feriados">): string[] {
+  const regras = lerRegrasInicio(ctx.rules);
+  const out: string[] = [];
+  const m1 = motivoInicioBloqueado(v.quinzena1_inicio, regras, ctx.feriados || []);
+  if (m1) out.push(`1º período: ${m1}`);
+  const m2 = v.quinzena2_inicio ? motivoInicioBloqueado(v.quinzena2_inicio, regras, ctx.feriados || []) : null;
+  if (m2) out.push(`2º período: ${m2}`);
+  return out;
+}
+
+/** Período da venda indicado no formulário; sem indicação válida, o 2º período. */
+export function periodoVendaDoFormulario(form: Pick<FormularioAnual, "quinzena_venda" | "dias_vender" | "vender_dias">): number {
+  const q = form.quinzena_venda;
+  if (q === 1) return 1;
+  if (q === 3 && form.vender_dias && form.dias_vender === 10) return 3;
+  return 2;
 }
 
 export interface GenerationResult {
@@ -121,17 +149,9 @@ interface CandidateWindow {
   end: string;
 }
 
-// Generate candidate 15-day windows for a month, including cross-month windows
-function generateCandidateWindows(ano: number, mes: number): CandidateWindow[] {
-  const startDays = [1, 8, 16, 23];
-  return startDays.map(day => {
-    const start = new Date(ano, mes - 1, day);
-    const end = addDays(start, 14);
-    return {
-      start: format(start, "yyyy-MM-dd"),
-      end: format(end, "yyyy-MM-dd"),
-    };
-  });
+// Janelas candidatas de 15 dias do mês, só em datas de início permitidas pelas regras
+function generateCandidateWindows(ano: number, mes: number, regras: RegrasInicio, feriados: FeriadoRef[]): CandidateWindow[] {
+  return iniciosDoMes(ano, mes, regras, feriados).map((inicio) => generateWindowFromDate(inicio));
 }
 
 // Generate a single window from a specific date
@@ -181,6 +201,13 @@ export async function fetchRules(): Promise<Record<string, string>> {
   const rules: Record<string, string> = {};
   (data || []).forEach(item => { rules[item.chave] = item.valor; });
   return rules;
+}
+
+// Feriados cadastrados (os recorrentes valem para todos os anos)
+export async function fetchFeriados(): Promise<FeriadoRef[]> {
+  const { data, error } = await supabase.from("ferias_feriados").select("data, nome, recorrente");
+  if (error) throw error;
+  return (data || []) as FeriadoRef[];
 }
 
 // Fetch substitute sectors for collaborators (returns both directions)
@@ -322,12 +349,15 @@ export async function generateVacations(
 ): Promise<GenerationResult> {
   const result: GenerationResult = { success: [], conflicts: [], unprocessed: [] };
 
-  const [forms, allExistingVacations, rules, substituteData] = await Promise.all([
+  const [forms, allExistingVacations, rules, substituteData, feriados] = await Promise.all([
     fetchForms(ano),
     fetchExistingVacations(ano),
     fetchRules(),
     fetchSubstituteSectors(),
+    fetchFeriados(),
   ]);
+  const regrasInicio = lerRegrasInicio(rules);
+  const inicioPermitido = (d: string) => !motivoInicioBloqueado(d, regrasInicio, feriados);
   const substituteSectors = substituteData.colabToSectors;
   const sectorToColabs = substituteData.sectorToColabs;
 
@@ -382,14 +412,23 @@ export async function generateVacations(
 
     // Datas exatas informadas no formulário são soberanas: nunca são trocadas por janelas alternativas.
     // Novo modelo: cada mês tem sua própria data; o gerador escolhe a melhor combinação.
+    // Se a data pedida descumpre as regras de início, avança para a próxima data permitida e registra o ajuste.
+    const ajustes: { de: string; para: string; motivo: string }[] = [];
+    const ajustarInicio = (d: string): string => {
+      const motivo = motivoInicioBloqueado(d, regrasInicio, feriados);
+      if (!motivo) return d;
+      const para = proximoInicioPermitido(d, regrasInicio, feriados);
+      if (para !== d && !ajustes.some((a) => a.de === d)) ajustes.push({ de: d, para, motivo });
+      return para;
+    };
     const porMes = temDatasPorMes(form);
     const datasFixas = porMes ? [] : (form.modo_periodo === "30"
       ? [form.data_inicio_preferencia]
       : [form.data_inicio_preferencia, form.data_inicio_q2_preferencia]
-    ).filter((d): d is string => !!d).sort();
+    ).filter((d): d is string => !!d).map(ajustarInicio).sort();
     const janelasDoMes = (m: number, dias = 15) => {
       const d = porMes ? dataDoMes(form, m) : null;
-      return d ? [generateWindowFromDate(d, dias)] : generateCandidateWindows(ano, m).map((w) => generateWindowFromDate(w.start, dias));
+      return d ? [generateWindowFromDate(ajustarInicio(d), dias)] : generateCandidateWindows(ano, m, regrasInicio, feriados).map((w) => generateWindowFromDate(w.start, dias));
     };
     const orderedMonths = datasFixas.length
       ? [parseISO(datasFixas[0]).getMonth() + 1]
@@ -474,12 +513,12 @@ export async function generateVacations(
             ...existingVacations.filter(v => v.colaborador_id !== form.colaborador_id && v.colaborador?.setor_titular_id === setorId)
               .flatMap(v => [{ inicio: v.quinzena1_inicio, fim: v.quinzena1_fim }, ...(v.quinzena2_inicio ? [{ inicio: v.quinzena2_inicio, fim: v.quinzena2_fim }] : [])]),
           ];
-          const sug = suggestSecondPeriod({ q1: q1i, limiteInicio, limiteFim, ocupados, seed: form.colaborador_id });
+          const sug = suggestSecondPeriod({ q1: q1i, limiteInicio, limiteFim, ocupados, seed: form.colaborador_id, inicioPermitido });
           if (sug) ok = tryWindows([{ start: sug.inicio, end: sug.fim }]);
         }
         if (!bestQ2) {
           // Fallback: qualquer janela sem sobreposição no ano (com conflitos, vai para "Com conflitos")
-          for (let m = 2; m <= 11 && !bestQ2; m++) tryWindows(generateCandidateWindows(ano, m));
+          for (let m = 2; m <= 11 && !bestQ2; m++) tryWindows(generateCandidateWindows(ano, m, regrasInicio, feriados));
         }
         if (!bestQ2) continue;
       }
@@ -532,7 +571,7 @@ export async function generateVacations(
         periodo_unico: modo30,
         vender_dias: modo30 ? vend30 > 0 : (form.vender_dias || false),
         dias_vendidos: modo30 ? vend30 : (form.dias_vender || 0),
-        quinzena_venda: modo30 ? 1 : 2,
+        quinzena_venda: modo30 ? 1 : periodoVendaDoFormulario(form),
         is_excecao: modo30 || allConflicts.some(c => c.tipo === "mes_bloqueado") || (form.dias_vender != null && form.dias_vender > 10),
         excecao_motivo: modo30 ? "30 dias direto" : allConflicts.some(c => c.tipo === "mes_bloqueado") ? "mes_bloqueado" : (form.dias_vender != null && form.dias_vender > 10 ? "venda_acima_limite" : null),
         conflicts: allConflicts,
@@ -542,6 +581,8 @@ export async function generateVacations(
       const mesesForm = [form.periodo1_mes, form.periodo2_mes, form.periodo3_mes].filter(Boolean) as number[];
       vacation.meses_atendidos = [q1Month, q2Month].filter((m) => m && mesesForm.includes(m));
       vacation.preferencia_atendida = preferredMonth != null && (q1Month === preferredMonth || q2Month === preferredMonth);
+      const usados = ajustes.filter((a) => a.para === vacation.quinzena1_inicio || a.para === vacation.quinzena2_inicio);
+      if (usados.length) vacation.ajustes_inicio = usados;
 
       // Sem datas exatas: se houver conflito, tenta os outros meses antes de aceitar
       if (hasSectorConflict && !datasFixas.length) {
@@ -573,7 +614,7 @@ export async function generateVacations(
   for (const v of [...result.success, ...result.conflicts]) {
     if (replaceMap[v.colaborador_id]) v.substitui_ids = replaceMap[v.colaborador_id];
   }
-  result.context = { existingVacations, forms, substituteSectors, sectorToColabs, rules };
+  result.context = { existingVacations, forms, substituteSectors, sectorToColabs, rules, feriados };
   return result;
 }
 
@@ -589,6 +630,15 @@ export async function saveGeneratedVacations(
   for (const vacation of vacations) {
     try {
       const unico = !!vacation.periodo_unico;
+      const vende = !!vacation.vender_dias && (vacation.dias_vendidos || 0) > 0;
+      const avisos = vacation.avisos_inicio || [];
+      const excecao = unico || vacation.is_excecao || avisos.length > 0 || (forceExceptions && vacation.conflicts.length > 0);
+      // Alocação da venda no contador; a divisão 5 + 5 só vale para exatamente 10 dias.
+      const periodoVenda = !vende ? null : unico ? 1
+        : vacation.quinzena_venda === 3 && vacation.dias_vendidos === 10 ? 3
+        : vacation.quinzena_venda === 1 ? 1 : 2;
+      const dias = vacation.dias_vendidos || 0;
+      const vendaPadrao = vende && !unico && !excecao && dias <= 10;
       if (vacation.substitui_ids?.length) {
         const { error: delErr } = await supabase.from("ferias_ferias").delete().in("id", vacation.substitui_ids);
         if (delErr) throw delErr;
@@ -601,15 +651,18 @@ export async function saveGeneratedVacations(
         quinzena2_fim: unico ? null : vacation.quinzena2_fim,
         periodo_unico: unico,
         gozo_diferente: false,
-        vender_dias: !!vacation.vender_dias && (vacation.dias_vendidos || 0) > 0,
-        dias_vendidos: vacation.vender_dias ? (vacation.dias_vendidos || null) : null,
-        quinzena_venda: vacation.vender_dias ? (unico ? 1 : vacation.quinzena_venda) : null,
+        vender_dias: vende,
+        dias_vendidos: vende ? dias : null,
+        quinzena_venda: periodoVenda,
+        dias_vendidos_q1: vendaPadrao ? (periodoVenda === 3 ? 5 : periodoVenda === 1 ? dias : 0) : null,
+        dias_vendidos_q2: vendaPadrao ? (periodoVenda === 3 ? 5 : periodoVenda === 2 ? dias : 0) : null,
         status: "aprovada",
-        is_excecao: unico || vacation.is_excecao || (forceExceptions && vacation.conflicts.length > 0),
+        is_excecao: excecao,
         excecao_motivo: unico ? (vacation.excecao_motivo || "30 dias direto") : vacation.excecao_motivo,
         excecao_justificativa: [
           unico ? "30 dias direto (período único) definido no gerador automático" : null,
           vacation.conflicts.length > 0 ? `Gerado automaticamente com conflitos: ${vacation.conflicts.map(c => c.descricao).join("; ")}` : null,
+          avisos.length > 0 ? `Data alterada no gerador fora das regras de início: ${avisos.join("; ")}` : null,
         ].filter(Boolean).join(". ") || null,
         origem: vacation.origem,
       });

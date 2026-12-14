@@ -62,6 +62,8 @@ export function suggestSecondPeriod(params: {
   duracao?: number;
   /** meses bloqueados (1-12) para o início/fim */
   mesesBloqueados?: number[];
+  /** Regras de início (segunda-feira, sábado, véspera de feriado); ausente = qualquer dia */
+  inicioPermitido?: (inicio: string) => boolean;
 }): Intervalo | null {
   const dur = params.duracao ?? 15;
   const bloq = new Set(params.mesesBloqueados ?? [1, 12]);
@@ -73,6 +75,7 @@ export function suggestSecondPeriod(params: {
     const cand = { inicio: fmt(d), fim: fmt(fim) };
     if (
       !bloq.has(d.getMonth() + 1) && !bloq.has(fim.getMonth() + 1) &&
+      (!params.inicioPermitido || params.inicioPermitido(cand.inicio)) &&
       !overlap(cand, params.q1) &&
       !params.ocupados.some((o) => overlap(cand, o))
     ) validos.push(cand);

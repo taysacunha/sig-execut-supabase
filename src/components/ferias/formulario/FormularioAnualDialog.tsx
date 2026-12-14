@@ -67,6 +67,7 @@ const formSchema = z.object({
   periodo3_data: z.string().optional(),
   vender_dias: z.boolean().default(false),
   dias_vender: z.number().min(0).max(10).optional(),
+  quinzena_venda: z.enum(["1", "2", "3"]).default("2"),
   observacao: z.string().max(500).optional(),
 });
 
@@ -117,6 +118,7 @@ export function FormularioAnualDialog({
       periodo1_data: "", periodo2_data: "", periodo3_data: "",
       vender_dias: false,
       dias_vender: 0,
+      quinzena_venda: "2",
       observacao: "",
     },
   });
@@ -257,6 +259,7 @@ export function FormularioAnualDialog({
           periodo3_data: (formulario as any).periodo3_data || "",
           vender_dias: formulario.vender_dias || false,
           dias_vender: formulario.dias_vender || 0,
+          quinzena_venda: (["1", "2", "3"].includes(String((formulario as any).quinzena_venda)) ? String((formulario as any).quinzena_venda) : "2") as "1" | "2" | "3",
           observacao: (formulario as any).observacao || "",
         });
       } else {
@@ -272,6 +275,7 @@ export function FormularioAnualDialog({
           periodo1_data: "", periodo2_data: "", periodo3_data: "",
           vender_dias: false,
           dias_vender: 0,
+          quinzena_venda: "2",
           observacao: "",
         });
       }
@@ -305,6 +309,9 @@ export function FormularioAnualDialog({
         data_inicio_q2_preferencia: null,
         vender_dias: data.vender_dias && (data.dias_vender || 0) > 0,
         dias_vender: data.vender_dias ? (data.dias_vender || 0) : 0,
+        // 30 dias direto não tem 2º período; 5 + 5 só vale para exatamente 10 dias (senão volta ao 2º período).
+        quinzena_venda: !(data.vender_dias && (data.dias_vender || 0) > 0) || data.modo_periodo === "30" ? null
+          : data.quinzena_venda === "3" ? (data.dias_vender === 10 ? 3 : 2) : Number(data.quinzena_venda),
         observacao: data.observacao || null,
         data_inicio_preferencia: null,
         status: "pendente",
@@ -809,6 +816,24 @@ export function FormularioAnualDialog({
                       <Input type="number" min={1} max={10} {...field} onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} />
                     </FormControl>
                     <FormDescription>Você pode vender até 1/3 das férias (10 dias de 30)</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
+
+              {venderDias && modoPeriodoW !== "30" && (
+                <FormField control={form.control} name="quinzena_venda" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Descontar os dias vendidos em qual período?</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="2">2º período (padrão)</SelectItem>
+                        <SelectItem value="1">1º período</SelectItem>
+                        {form.watch("dias_vender") === 10 && <SelectItem value="3">5 dias no 1º + 5 dias no 2º</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>O gerador de férias usa esta indicação. A divisão 5 + 5 só existe para a venda de exatamente 10 dias.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )} />

@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { labelPeriodoVenda } from "@/lib/feriasVenda";
 import { format, isValid, parseISO } from "date-fns";
 
 /** Only stored preferences are exported; this report does not schedule vacations. */
@@ -19,6 +20,7 @@ export interface FormularioDadosPreenchidos {
   modo_periodo?: string | null;
   vender_dias: boolean | null;
   dias_vender: number | null;
+  quinzena_venda?: number | null;
   observacao?: string | null;
   status: string | null;
   colaborador?: { nome: string; setor_titular?: { nome: string } | null } | null;
@@ -52,7 +54,7 @@ export function formularioDadosLinha(f: FormularioDadosPreenchidos): string[] {
     opcao(f.periodo3_mes, f.periodo3_quinzena, f.periodo3_data),
     f.periodo_preferencia ? `${f.periodo_preferencia}ª opção${mesPreferido ? `\n${meses[mesPreferido - 1]}` : ""}` : naoInformado,
     `1º início: ${dataPreenchida(f.data_inicio_preferencia)}${f.modo_periodo === "30" ? "" : `\n2º início: ${dataPreenchida(f.data_inicio_q2_preferencia)}`}`,
-    f.vender_dias === true ? `Sim${f.dias_vender != null ? ` (${f.dias_vender} dias)` : " (quantidade não informada)"}` : f.vender_dias === false ? "Não" : naoInformado,
+    f.vender_dias === true ? `Sim${f.dias_vender != null ? ` (${f.dias_vender} dias)` : " (quantidade não informada)"}${f.quinzena_venda && f.modo_periodo !== "30" ? `\n${labelPeriodoVenda(f.quinzena_venda)}` : ""}` : f.vender_dias === false ? "Não" : naoInformado,
     f.observacao?.trim() || naoInformado,
     f.status ? statusLabels[f.status] || f.status : naoInformado,
   ];

@@ -54,3 +54,9 @@
 - Log ids only, never emails, names or user metadata; pass CSV text through `neutralizarFormulaCsv`.
 - `invite-user` ignores request-supplied systems on resend for scoped admins; never widen it without the scope check.
 - By owner decision, admins may invite any email, admins may edit their own Despesas cost-center and bank-account permissions, and Férias editors create day-off credits freely; do not add restrictions there.
+
+## Vacation generator
+- Every start date the generator proposes, adjusts or suggests goes through `feriasRegrasInicio` (settings + registered holidays); manual edits in the preview are allowed but flagged and saved as exceptions, so configured start rules are never bypassed silently.
+- Saving a preview goes through `resumoSalvamento` and a confirmation whenever a form would stay pending or a vacation would be saved as an exception; unselected conflicts must never be dropped silently.
+- The sale period comes from the annual form (`quinzena_venda`, default second period) and is persisted with matching per-period day columns; never hard-code the period in the generator.
+
