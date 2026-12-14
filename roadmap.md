@@ -74,7 +74,8 @@
 - [x] Atualizar Vitest para 4.1.12 e as dependências associadas; nova verificação sem vulnerabilidades conhecidas nas dependências de produção, 169 testes aprovados, compilação e tela de entrada conferidas; 0,5h registrada em /dev.
 
 ## Reformulação — Horas e baixas
-- [ ] Agrupar por colaborador com totais e detalhamento por origem/data.
-- [ ] Unificar baixas e pagamento; distribuir consumo por origem e garantir estorno completo.
-- [ ] Disponibilizar exclusão definitiva restrita ao superadmin, com confirmação e limpeza segura das dependências.
-- [ ] Validar testes, telas, registro /dev e salvar entrega.
+- [x] Agrupar por colaborador com totais e detalhamento por origem/data.
+- [x] Unificar baixas e pagamento; distribuir consumo por origem e garantir estorno completo.
+- [x] Disponibilizar exclusão definitiva restrita ao superadmin, com confirmação e limpeza segura das dependências.
+- [x] Validar testes (179 aprovados), duas suítes SQL com rollback, telas com dados simulados e registro /dev (9h).
+- [ ] Homologar as novas ações com Rhanna/Germana autenticadas — sessão externa indisponível; não foram apagados registros reais de Camilly.

@@ -40,6 +40,9 @@
 - Allocate, transfer and remove Saturday staff only through the atomic `escala_trabalho_*` RPCs, which reuse the shared conflict check (same-day unit duplication, leave, inactivity) and reject the whole request with every reason; the UI preview is advisory and must never be the only guard.
 - Saturday opening hours are user-entered per date and unit; a duration change syncs pending allocations by trigger and is blocked once attendance is confirmed, so snapshots never disagree with confirmed work.
 - Build overtime reports from shared report helpers over non-reversed payment items grouped by competence; the accountant variant must never receive monetary columns in any output.
+- Share `BaixaHorasDialog` across hours and timeline; compute preview allocations in `escalaTrabalhoBaixas` and revalidate selected origins atomically in the permission-scoped RPC so filters never consume hidden entries.
+- Group compensations by `grupo_baixa_id` and reverse the entire group; presence-linked movements reverse only with presence, preventing one-sided debt/credit or attendance inconsistencies.
+- Restrict permanent work-schedule cleanup to an active superadmin RPC with a typed confirmation and reason; serialize deletes, preserve other employees/shared parents, and keep only the deletion summary audit.
 
 ## Security hardening
 - Privileged routines live in `*_interno` functions without client grants; public wrappers check tab permission and cost-center scope first.
