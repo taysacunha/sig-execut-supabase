@@ -29,6 +29,7 @@ describe("Lançamento por horário de entrada e saída", () => {
     expect(calcularPonto(dia({ entrada: "08:00", saida: "14:00" }, { entrada: "13:00", saida: "18:00" }))).toBeNull();
     expect(calcularPonto(dia({ ativo: false }))).toBeNull();
   });
+  it("horário ausente não quebra a tela: apenas não calcula", () => expect(calcularPonto({ manha: { ativo: true }, tarde: { ativo: true } } as unknown as PontoDia)).toBeNull());
   it("registra os horários no histórico e não os duplica ao corrigir", () => {
     const texto = descreverPonto(dia({ entrada: "10:30", saida: "12:00" }));
     expect(texto).toBe("Manhã: 10:30–12:00");
