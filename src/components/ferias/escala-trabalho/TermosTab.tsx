@@ -17,6 +17,8 @@ import { useEscalaTrabalhoGrupos } from "@/hooks/ferias/useEscalaTrabalhoGrupos"
 import { supabase } from "@/integrations/supabase/client";
 import { formatarDia, formatarMinutos } from "@/lib/escalaTrabalhoCalendario";
 import { expandirColaboradores, minutosDeCampos } from "@/lib/escalaTrabalhoHoras";
+import { calcularTurnos } from "@/lib/escalaTrabalhoPresenca";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   carregarConfiguracaoTermos, CONFIGURACAO_TERMOS_PADRAO, limparConfiguracaoTermos, nomeArquivoTermo,
   participantesDoTermo, salvarConfiguracaoTermos, validarDadosTermo, VARIAVEIS_TERMOS,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/escalaTrabalhoTermos";
 import { criarTermoCompensacaoPdf } from "@/lib/escalaTrabalhoTermosPdf";
 import CamposHorasMinutos from "./CamposHorasMinutos";
+import CamposTurnos, { turnosDe, turnosVazios } from "./CamposTurnos";
 
 const hoje = () => {
   const data = new Date();
@@ -94,11 +97,8 @@ export default function TermosTab() {
   const [pessoas, setPessoas] = useState<string[]>([]);
   const [grupos, setGrupos] = useState<string[]>([]);
   const [dia, setDia] = useState(hoje);
-  const [turno, setTurno] = useState("Manhã");
-  const [horaInicio, setHoraInicio] = useState("");
-  const [horaFim, setHoraFim] = useState("");
-  const [trabalhadasHoras, setTrabalhadasHoras] = useState("");
-  const [trabalhadasMinutos, setTrabalhadasMinutos] = useState("");
+  const [turnos, setTurnos] = useState(turnosVazios);
+  const [compensarIgual, setCompensarIgual] = useState(true);
   const [compensarHoras, setCompensarHoras] = useState("");
   const [compensarMinutos, setCompensarMinutos] = useState("");
   const [configuracao, setConfiguracao] = useState<ConfiguracaoTermos>(() => carregarConfiguracaoTermos(window.localStorage));
@@ -118,10 +118,17 @@ export default function TermosTab() {
     },
   });
   const participantes = useMemo(() => participantesDoTermo(colaboradores, pessoas, tipo === "coletivo" ? grupos : [], estrutura.data?.membros ?? [], cpfs.data), [colaboradores, pessoas, grupos, tipo, estrutura.data, cpfs.data]);
+  // Horas trabalhadas saem dos horários de entrada e saída; não são digitadas.
+  const realizados = turnosDe(turnos);
+  const minutosTrabalhados = calcularTurnos(realizados);
+  const validos = minutosTrabalhados !== null;
   const dados: DadosTermo = {
-    tipo, dia, turno, horaInicio, horaFim,
-    minutosTrabalhados: minutosDeCampos(trabalhadasHoras, trabalhadasMinutos),
-    minutosCompensar: minutosDeCampos(compensarHoras, compensarMinutos),
+    tipo, dia,
+    turno: realizados.length === 2 ? "Manhã e tarde" : realizados[0]?.turno === "tarde" ? "Tarde" : realizados.length ? "Manhã" : "",
+    horaInicio: validos ? realizados.map(t => t.entrada).sort()[0] : "",
+    horaFim: validos ? realizados.map(t => t.saida).sort().reverse()[0] : "",
+    minutosTrabalhados,
+    minutosCompensar: compensarIgual ? minutosTrabalhados : minutosDeCampos(compensarHoras, compensarMinutos),
     participantes, configuracao,
   };
   const erroGeral = estrutura.error;
@@ -176,8 +183,10 @@ export default function TermosTab() {
           {cpfs.error && <p role="alert" className="text-sm text-destructive">Não foi possível carregar os CPFs: {cpfs.error.message}. <Button variant="link" className="h-auto p-0" onClick={() => void cpfs.refetch()}>Tentar novamente</Button></p>}
         </CardContent></Card>
         <Card><CardHeader><CardTitle className="text-base">Dados da compensação</CardTitle><CardDescription>Os mesmos valores preenchem todos os participantes de um termo coletivo.</CardDescription></CardHeader><CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3"><div className="space-y-1"><Label>Turno</Label><Select value={turno} onValueChange={setTurno}><SelectTrigger aria-label="Turno do termo"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Manhã">Manhã</SelectItem><SelectItem value="Tarde">Tarde</SelectItem><SelectItem value="Integral">Integral</SelectItem><SelectItem value="Outro">Outro</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label htmlFor="termo-inicio">Hora inicial (opcional)</Label><Input id="termo-inicio" type="time" value={horaInicio} onChange={e => setHoraInicio(e.target.value)} /></div><div className="space-y-1"><Label htmlFor="termo-fim">Hora final (opcional)</Label><Input id="termo-fim" type="time" value={horaFim} onChange={e => setHoraFim(e.target.value)} /></div></div>
-          <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label>Horas trabalhadas por participante</Label><CamposHorasMinutos prefixo="termo-trabalhadas" horas={trabalhadasHoras} minutos={trabalhadasMinutos} onHoras={setTrabalhadasHoras} onMinutos={setTrabalhadasMinutos} /></div><div className="space-y-2"><Label>Horas a compensar por participante</Label><CamposHorasMinutos prefixo="termo-compensar" horas={compensarHoras} minutos={compensarMinutos} onHoras={setCompensarHoras} onMinutos={setCompensarMinutos} /></div></div>
+          <CamposTurnos prefixo="termo" valor={turnos} onChange={v => { setTurnos(v); setErro(null); }} />
+          <p className="rounded-md bg-muted/40 p-3 text-sm" aria-live="polite">{minutosTrabalhados === null ? "Preencha entrada e saída de ao menos um turno, com saída após a entrada e sem sobrepor manhã e tarde." : <>Horas trabalhadas por participante: <strong>{formatarMinutos(minutosTrabalhados)}</strong></>}</p>
+          <label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={compensarIgual} onCheckedChange={v => setCompensarIgual(v === true)} />Horas a compensar iguais às trabalhadas</label>
+          {!compensarIgual && <div className="space-y-2 sm:max-w-sm"><Label>Horas a compensar por participante (combinadas no termo)</Label><CamposHorasMinutos prefixo="termo-compensar" horas={compensarHoras} minutos={compensarMinutos} onHoras={setCompensarHoras} onMinutos={setCompensarMinutos} /></div>}
           {dados.minutosCompensar !== null && dia && <Alert><AlertDescription>Minuta {tipo} de <strong>{formatarDia(dia)}</strong>, com <strong>{formatarMinutos(dados.minutosCompensar)}</strong> a compensar para cada um dos {participantes.length || 0} participante(s).</AlertDescription></Alert>}
         </CardContent></Card>
         {erroGeral ? <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive"><p>Não foi possível carregar os participantes: {erroGeral.message}</p><Button variant="outline" onClick={() => void estrutura.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Tentar novamente</Button></div> : null}

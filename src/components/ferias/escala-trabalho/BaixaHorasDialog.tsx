@@ -10,10 +10,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useBaixarTotal, usePrepararHe } from "@/hooks/ferias/useEscalaTrabalhoMovimentos";
 import { distribuirBaixa, resumoHoras } from "@/lib/escalaTrabalhoBaixas";
 import { formatarDia, formatarMinutos, novaChave } from "@/lib/escalaTrabalhoCalendario";
-import { camposDeMinutos, formatarDinheiro, minutosDeCampos, minutosRestantes, motivosBaixaPara, nomeMotivo, primeiroDiaMes, valorHoraExtra, type BaixaHoras, type HoraLancada } from "@/lib/escalaTrabalhoHoras";
+import { formatarDinheiro, minutosRestantes, motivosBaixaPara, nomeMotivo, primeiroDiaMes, valorHoraExtra, type BaixaHoras, type HoraLancada } from "@/lib/escalaTrabalhoHoras";
 import { useTarifaHe } from "@/hooks/ferias/useTarifaHe";
 import TarifaHeCampo from "./TarifaHeCampo";
-import CamposHorasMinutos from "./CamposHorasMinutos";
+import { juntarPonto, MOTIVOS_BAIXA_PELO_PONTO } from "@/lib/escalaTrabalhoPresenca";
+import QuantidadeBaixa from "./QuantidadeBaixa";
 
 export type AlvoBaixa = { colaborador: string; nome: string; horas: HoraLancada[]; origem?: HoraLancada } | null;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -23,7 +24,7 @@ export default function BaixaHorasDialog({ alvo, baixas, onClose }: { alvo: Alvo
   const tarifa = useTarifaHe(alvo?.colaborador);
   const salvar = useBaixarTotal(); const preparar = usePrepararHe(); const pendente = salvar.isPending || preparar.isPending;
   const [modo, setModo] = useState("credito"); const [dia, setDia] = useState(""); const [motivo, setMotivo] = useState("folga");
-  const [horas, setHoras] = useState("0"); const [minutos, setMinutos] = useState("0"); const [competencia, setCompetencia] = useState("");
+  const [total, setTotal] = useState<number | null>(null); const [detalhe, setDetalhe] = useState(""); const [competencia, setCompetencia] = useState("");
   const [valorHora, setValorHora] = useState(""); const [justificativa, setJustificativa] = useState(""); const [chave, setChave] = useState(novaChave); const [erro, setErro] = useState("");
   const itens = alvo?.horas ?? []; const resumo = resumoHoras(itens, baixas);
   function limite(m: string) {
@@ -33,7 +34,7 @@ export default function BaixaHorasDialog({ alvo, baixas, onClose }: { alvo: Alvo
   }
   function trocar(m: string) {
     setModo(m); setMotivo(m === "debito" ? "trabalho_sabado" : "folga");
-    const c = camposDeMinutos(limite(m)); setHoras(c.horas); setMinutos(c.minutos); setErro("");
+    setErro("");
   }
   useEffect(() => {
     if (!alvo) return;
@@ -41,7 +42,8 @@ export default function BaixaHorasDialog({ alvo, baixas, onClose }: { alvo: Alvo
     const d = itens.reduce((a, h) => h.dia > a ? h.dia : a, hoje());
     trocar(m); setDia(d); setCompetencia(primeiroDiaMes(d)); setExcepcional(false); setMotivoTarifa(""); setValorHora(""); setJustificativa(""); setChave(novaChave()); setErro("");
   }, [alvo]);
-  const total = minutosDeCampos(horas, minutos); const valor = excepcional ? Number(valorHora.replace(",", ".")) : tarifa.valor ?? 0; const financeiro = modo === "pagamento";
+  const peloPonto = (modo === "credito" || modo === "debito") && MOTIVOS_BAIXA_PELO_PONTO.includes(motivo);
+  const valor = excepcional ? Number(valorHora.replace(",", ".")) : tarifa.valor ?? 0; const financeiro = modo === "pagamento";
   const credito = distribuirBaixa(itens, baixas, "credito", dia, total ?? 0, alvo?.origem);
   const totalFinanceiro = Math.round(credito.partes.reduce((s, p) => s + valorHoraExtra(p.minutos, valor), 0) * 100) / 100;
   const debito = distribuirBaixa(itens, baixas, "debito", dia, total ?? 0, alvo?.origem);
@@ -56,7 +58,7 @@ export default function BaixaHorasDialog({ alvo, baixas, onClose }: { alvo: Alvo
           itens: credito.partes.map(p => ({ origem_id: p.origem.id, minutos: p.minutos, valor_hora: valor })) });
         toast.success(`Pagamento de ${formatarDinheiro(totalFinanceiro)} preparado. Horas reservadas; informe o pagamento na própria lista de baixas.`);
       } else {
-        await salvar.mutateAsync({ chave, colaborador: alvo.colaborador, modo, origem: alvo.origem?.id ?? null, origens: itens.map(h => h.id), dia, minutos: total, motivo: modo === "abatimento" ? "abatimento" : motivo, justificativa: justificativa.trim() });
+        await salvar.mutateAsync({ chave, colaborador: alvo.colaborador, modo, origem: alvo.origem?.id ?? null, origens: itens.map(h => h.id), dia, minutos: total, motivo: modo === "abatimento" ? "abatimento" : motivo, justificativa: juntarPonto(justificativa, detalhe) });
         toast.success(modo === "abatimento" ? `${formatarMinutos(total)} abatidas dos créditos e dos débitos, sem pagamento financeiro.` : `Baixa de ${formatarMinutos(total)} registrada nas origens indicadas.`);
       }
       onClose();
@@ -71,8 +73,8 @@ export default function BaixaHorasDialog({ alvo, baixas, onClose }: { alvo: Alvo
       <SelectItem value="abatimento">Abater créditos contra horas devidas</SelectItem>
     </SelectContent></Select></div>
     <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="baixa-dia">Data da baixa</Label><Input id="baixa-dia" type="date" value={dia} onChange={e => { setDia(e.target.value); setErro(""); }} /></div>{financeiro && <div className="space-y-1"><Label htmlFor="baixa-competencia">Competência</Label><Input id="baixa-competencia" type="month" value={competencia.slice(0, 7)} onChange={e => setCompetencia(e.target.value ? `${e.target.value}-01` : "")} /></div>}</div>
-    <CamposHorasMinutos prefixo="baixa" horas={horas} minutos={minutos} maximoMinutos={limite(modo)} onHoras={setHoras} onMinutos={setMinutos} />
     {financeiro ? <TarifaHeCampo id="baixa-valor" cargo={tarifa.cargo} tarifa={tarifa.valor} valor={valorHora} onChange={setValorHora} excepcional={excepcional} onExcepcional={setExcepcional} motivo={motivoTarifa} onMotivo={setMotivoTarifa} /> : modo !== "abatimento" && <div className="space-y-1"><Label htmlFor="baixa-motivo">Motivo da baixa</Label><Select value={motivo} onValueChange={setMotivo}><SelectTrigger id="baixa-motivo"><SelectValue /></SelectTrigger><SelectContent>{motivosBaixaPara(modo).map(m => <SelectItem key={m.valor} value={m.valor}>{m.nome}</SelectItem>)}</SelectContent></Select></div>}
+    <QuantidadeBaixa key={`${chave}-${modo}-${peloPonto}`} prefixo="baixa" natureza={modo === "debito" ? "debito" : "credito"} peloPonto={peloPonto} maximo={limite(modo)} inicial={limite(modo)} onChange={(m, d) => { setTotal(m); setDetalhe(d); setErro(""); }} />
     <div className="space-y-1"><Label htmlFor="baixa-justificativa">Justificativa / detalhes</Label><Textarea id="baixa-justificativa" rows={2} value={justificativa} onChange={e => setJustificativa(e.target.value)} /></div>
     <details className="rounded-md border p-2 text-xs"><summary className="cursor-pointer font-medium">Como funciona e como desfazer</summary><Alert className="mt-2"><AlertDescription>{modo === "abatimento" ? "O abatimento consome a mesma quantidade dos dois lados. O saldo líquido não é uma baixa automática nem autoriza desconto ou pagamento sem sua confirmação." : financeiro ? "Preparar o pagamento reserva as horas. Informe depois que foi pago, com a data; é possível editar ou desfazer na lista de baixas ou na aba Pagamentos." : "A baixa é manual. Desconto em folha é apenas um registro interno, não envia dados nem efetua desconto financeiro."} As origens são usadas da mais antiga para a mais nova. Desfazer uma baixa em conjunto devolve todos os seus minutos às respectivas origens.</AlertDescription></Alert></details>
     {total && !invalido && <div className="rounded-md border p-3 text-sm"><p className="font-medium mb-2">Conferência por origem — {formatarMinutos(total)}{financeiro && ` × ${formatarDinheiro(valor)} = ${formatarDinheiro(totalFinanceiro)}`}</p><ul className="space-y-1">{partes.map(p => <li key={p.origem.id}>{formatarDia(p.origem.dia)} — {nomeMotivo(p.origem.motivo)} ({p.origem.natureza === "debito" ? "débito" : "crédito"}): <strong>{formatarMinutos(p.minutos)}</strong>; restará {formatarMinutos(minutosRestantes(p.origem, baixas) - p.minutos)}.</li>)}</ul></div>}

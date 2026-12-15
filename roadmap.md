@@ -100,3 +100,8 @@
 
 - [ ] Cadastrar tarifas reais enviadas pelo contador em Estrutura > Cargos — aguarda a tabela de valores de Germana.
 - [ ] Homologar presença manhã/tarde, baixa, exceção de tarifa e relatórios com Rhanna/Germana autenticadas — sessão do Supabase externo indisponível; verificações SQL e telas simuladas aprovadas.
+
+## Lançamentos pelo ponto
+- [x] Novo lançamento, correção, baixa (folga, saída antecipada, trabalho) e minutas calculados por horário previsto × ponto, sem quantidade digitada.
+- [x] 218 testes aprovados, telas conferidas com dados simulados e registro em /dev (3h estimadas).
+- [ ] Conferir a tela de correção de lançamento e o uso real com Rhanna autenticada — sessão externa indisponível para meus testes.
