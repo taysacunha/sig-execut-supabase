@@ -39,12 +39,10 @@ export default function CorrecaoMovimentoDialog({ alvo, baixas, onClose }: { alv
 
   const origem = alvo?.origem;
   const maximo = alvo?.tipo === "baixa" ? minutosRestantes(alvo.origem, baixas) + alvo.baixa.minutos : undefined;
-  // A quantidade nunca é digitada no lançamento: ou se mantém a original, ou se recalcula pelo ponto.
+  // A quantidade nunca é digitada no lançamento: ou se mantém a original, ou se recalcula pelos horários de entrada e saída.
   const original = alvo ? (alvo.tipo === "origem" ? alvo.origem.minutos : alvo.baixa.minutos) : 0;
-  const resultado = calcularPonto(ponto);
-  const recalculaOrigem = alvo?.tipo === "origem" && !manter;
-  const naturezaFinal: "debito" | "credito" = recalculaOrigem && resultado ? (resultado.diferenca > 0 ? "credito" : "debito") : natureza;
-  const total = manter ? original || null : alvo?.tipo === "origem" ? (resultado && resultado.diferenca !== 0 ? Math.abs(resultado.diferenca) : null) : baixaMinutos;
+  const naturezaFinal = natureza;
+  const total = manter ? original || null : alvo?.tipo === "origem" ? calcularPonto(ponto) : baixaMinutos;
   const detalhe = manter ? null : alvo?.tipo === "origem" ? descreverPonto(ponto) : baixaDetalhe;
   const motivos: readonly { valor: string; nome: string }[] = useMemo(() => alvo?.tipo === "baixa" && origem ? motivosBaixaPara(origem.natureza) : naturezaFinal === "debito" ? MOTIVOS_DEBITO : MOTIVOS_CREDITO, [alvo?.tipo, naturezaFinal, origem]);
   const motivoValido = motivos.some(m => m.valor === motivo) ? motivo : motivos[0]?.valor ?? motivo;
@@ -74,10 +72,10 @@ export default function CorrecaoMovimentoDialog({ alvo, baixas, onClose }: { alv
       <div className="flex-1 space-y-4 overflow-y-auto pr-1">
         {alvo && <Alert><AlertDescription>Original: {formatarDia(alvo.tipo === "origem" ? alvo.origem.dia : alvo.baixa.dia)} • {formatarMinutos(alvo.tipo === "origem" ? alvo.origem.minutos : alvo.baixa.minutos)} • {nomeMotivo(alvo.tipo === "origem" ? alvo.origem.motivo : alvo.baixa.motivo)}.</AlertDescription></Alert>}
         {bloqueio && <Alert variant="destructive"><AlertDescription>{bloqueio}</AlertDescription></Alert>}
-        {alvo?.tipo === "origem" && <div className="space-y-1"><Label htmlFor="correcao-natureza">Tipo</Label><Select value={naturezaFinal} disabled={!!bloqueio || recalculaOrigem} onValueChange={v => { const n = v as "debito" | "credito"; setNatureza(n); setMotivo(n === "debito" ? "falta" : "hora_extra"); }}><SelectTrigger id="correcao-natureza"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="debito">Horas devidas (débito)</SelectItem><SelectItem value="credito">Horas extras / crédito</SelectItem></SelectContent></Select></div>}
+        {alvo?.tipo === "origem" && <div className="space-y-1"><Label htmlFor="correcao-natureza">Tipo</Label><Select value={naturezaFinal} disabled={!!bloqueio} onValueChange={v => { const n = v as "debito" | "credito"; setNatureza(n); setMotivo(n === "debito" ? "falta" : "hora_extra"); }}><SelectTrigger id="correcao-natureza"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="debito">Horas devidas (débito)</SelectItem><SelectItem value="credito">Horas extras / crédito</SelectItem></SelectContent></Select></div>}
         <div className="space-y-1"><Label htmlFor="correcao-dia">Data de referência</Label><Input id="correcao-dia" type="date" min={alvo?.tipo === "baixa" ? origem?.dia : undefined} value={dia} disabled={!!bloqueio} onChange={e => { setDia(e.target.value); setErro(null); }} /></div>
         <label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={manter} disabled={!!bloqueio} onCheckedChange={v => { setManter(v === true); setErro(null); }} />Manter a quantidade original ({formatarMinutos(original)})</label>
-        {!manter && alvo?.tipo === "origem" && <><CamposPonto prefixo="correcao" valor={ponto} desabilitado={!!bloqueio} onChange={setPonto} /><p className="text-xs text-muted-foreground">O tipo (crédito ou débito) acompanha a diferença entre o previsto e o ponto.</p></>}
+        {!manter && alvo?.tipo === "origem" && <CamposPonto prefixo="correcao" valor={ponto} desabilitado={!!bloqueio} onChange={setPonto} />}
         {!manter && alvo?.tipo === "baixa" && origem && <QuantidadeBaixa key={`${alvo.baixa.id}-${motivoValido}`} prefixo="correcao" natureza={origem.natureza === "debito" ? "debito" : "credito"} peloPonto={MOTIVOS_BAIXA_PELO_PONTO.includes(motivoValido)} maximo={maximo} inicial={alvo.baixa.minutos} desabilitado={!!bloqueio} onChange={(m, d) => { setBaixaMinutos(m); setBaixaDetalhe(d); }} />}
         {alvo?.tipo === "baixa" && maximo !== undefined && <p className="text-xs text-muted-foreground">Máximo após desfazer a baixa original: {formatarMinutos(maximo)}.</p>}
         <div className="space-y-1"><Label htmlFor="correcao-motivo">Motivo</Label><Select value={motivoValido} disabled={!!bloqueio} onValueChange={setMotivo}><SelectTrigger id="correcao-motivo"><SelectValue /></SelectTrigger><SelectContent>{motivos.map(m => <SelectItem key={m.valor} value={m.valor}>{m.nome}</SelectItem>)}</SelectContent></Select></div>

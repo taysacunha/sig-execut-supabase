@@ -105,3 +105,6 @@
 - [x] Novo lançamento, correção, baixa (folga, saída antecipada, trabalho) e minutas calculados por horário previsto × ponto, sem quantidade digitada.
 - [x] 218 testes aprovados, telas conferidas com dados simulados e registro em /dev (3h estimadas).
 - [ ] Conferir a tela de correção de lançamento e o uso real com Rhanna autenticada — sessão externa indisponível para meus testes.
+
+## Lançamento só com entrada e saída
+- [x] Retirado o "horário previsto" do lançamento, da baixa e da correção; ficam manhã e/ou tarde com entrada e saída, e o tipo é escolhido. Combinado × realizado só no sábado.
