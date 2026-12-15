@@ -19,6 +19,8 @@ import {
   montarRelatorioHe, nomeArquivoRelatorioHe, nomeCompetencia, periodoDoAno, resumoAnualHe, tabelaAnualHe, tabelaDetalhadaHe,
   validarFiltrosRelatorioHe, type FiltrosRelatorioHe, type FormatoRelatorioHe, type SituacaoRelatorioHe, type TipoRelatorioHe,
 } from "@/lib/escalaTrabalhoRelatorios";
+import { montarSaldosMensais, tabelaSaldosMensais } from "@/lib/escalaTrabalhoSaldosMensais";
+import { pdfSaldosMensais, planilhaSaldosMensais } from "@/lib/escalaTrabalhoSaldosMensaisArquivos";
 import { criarPlanilhaHe, criarRelatorioHePdf, salvarPlanilhaHe } from "@/lib/escalaTrabalhoRelatoriosArquivos";
 
 const SITUACOES: { valor: SituacaoRelatorioHe; nome: string }[] = [
@@ -39,6 +41,7 @@ export default function RelatoriosTab() {
   const estrutura = useEscalaTrabalhoGrupos();
   const agora = new Date();
   const mesAtual = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
+  const [visao, setVisao] = useState("saldos");
   const [tipo, setTipo] = useState<TipoRelatorioHe>("contador");
   const [formato, setFormato] = useState<FormatoRelatorioHe>("mensal");
   const [inicio, setInicio] = useState(mesAtual);
@@ -59,7 +62,8 @@ export default function RelatoriosTab() {
     colaboradores: estrutura.data.colaboradores, membros: estrutura.data.membros,
   } : null;
   const semCpf = useMemo(() => dados && !invalido ? montarRelatorioHe(dados, filtros) : null, [dados, invalido, filtros]);
-  const ids = useMemo(() => [...new Set((semCpf?.meses ?? []).flatMap(m => m.colaboradores.map(c => c.id)))].sort(), [semCpf]);
+  const saldosSemCpf = useMemo(() => dados && !invalido ? montarSaldosMensais(dados, filtros) : [], [dados, invalido, filtros]);
+  const ids = useMemo(() => [...new Set(visao === "saldos" ? saldosSemCpf.map(c => c.id) : (semCpf?.meses ?? []).flatMap(m => m.colaboradores.map(c => c.id)))].sort(), [semCpf, saldosSemCpf, visao]);
   const cpfs = useQuery({
     queryKey: ["escala-trabalho-relatorios-cpfs", ids],
     enabled: ids.length > 0,
@@ -74,8 +78,9 @@ export default function RelatoriosTab() {
     },
   });
   const relatorio = useMemo(() => dados && !invalido ? montarRelatorioHe({ ...dados, cpfs: cpfs.data }, filtros) : null, [dados, invalido, filtros, cpfs.data]);
-  const tabela = useMemo(() => !relatorio?.meses.length ? null
-    : formato === "anual" ? tabelaAnualHe(resumoAnualHe(relatorio, ano), tipo) : tabelaDetalhadaHe(relatorio, tipo), [relatorio, formato, ano, tipo]);
+  const saldos = useMemo(() => dados && !invalido ? montarSaldosMensais({ ...dados, cpfs: cpfs.data }, filtros) : [], [dados, invalido, filtros, cpfs.data]);
+  const tabela = useMemo(() => visao === "saldos" ? saldos.length ? tabelaSaldosMensais(saldos, tipo) : null : !relatorio?.meses.length ? null
+    : formato === "anual" ? tabelaAnualHe(resumoAnualHe(relatorio, ano), tipo) : tabelaDetalhadaHe(relatorio, tipo), [relatorio, formato, ano, tipo, visao, saldos]);
 
   const colaboradores = estrutura.data?.colaboradores ?? [];
   const anos = useMemo(() => [...new Set([...getYearOptions(), ano])].sort((a, b) => a - b), [ano]);
@@ -89,10 +94,11 @@ export default function RelatoriosTab() {
   const carregando = movimentos.isLoading || estrutura.isLoading;
   const erroDados = movimentos.error ?? estrutura.error;
   const semCpfs = !!relatorio && relatorio.meses.some(m => m.colaboradores.some(c => !c.cpf));
-  const bloqueado = carregando || !!erroDados || !!invalido || !relatorio?.meses.length || cpfs.isFetching;
+  const bloqueado = carregando || !!erroDados || !!invalido || !tabela || cpfs.isFetching || !!cpfs.error;
   const nomeArquivo = nomeArquivoRelatorioHe(tipo, formato, filtros);
 
   function gerarPdf() {
+    if (visao === "saldos") { if (tabela) pdfSaldosMensais(tabela, `Saldos mensais — ${tipo === "interno" ? "Imobiliária" : "Contador"}`).save(`saldos-${filtros.inicio}-${filtros.fim}-${tipo}.pdf`); return; }
     if (!relatorio) return;
     try {
       criarRelatorioHePdf(relatorio, { tipo, formato, inicio: filtros.inicio, fim: filtros.fim, filtros: descricaoFiltros }).save(`${nomeArquivo}.pdf`);
@@ -101,6 +107,7 @@ export default function RelatoriosTab() {
     } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível gerar o PDF."); }
   }
   function gerarPlanilha() {
+    if (visao === "saldos") { if (tabela) planilhaSaldosMensais(tabela, `saldos-${filtros.inicio}-${filtros.fim}-${tipo}.xlsx`); return; }
     if (!relatorio) return;
     try {
       salvarPlanilhaHe(criarPlanilhaHe(relatorio, tipo, formato === "anual" ? ano : undefined), nomeArquivo);
@@ -112,13 +119,14 @@ export default function RelatoriosTab() {
   return <section className="space-y-5">
     <div>
       <h2 className="text-xl font-semibold">Relatórios de horas extras</h2>
-      <p className="text-sm text-muted-foreground">Horas extras preparadas para pagamento na aba Horas e baixas, organizadas pelo mês de competência. Pagamentos estornados não entram.</p>
+      <p className="text-sm text-muted-foreground">Saldos por colaborador e mês, previsão pela tarifa atual do cargo e pagamentos preparados/pagos por competência. Estornos não entram.</p>
     </div>
     <Alert><AlertDescription>
       <strong>Contador:</strong> nome, CPF, dias trabalhados, horas de cada dia e total de horas do mês, sem valores. <strong>Interno:</strong> inclui o valor da hora de cada dia, o total por colaborador e o total geral a pagar.
     </AlertDescription></Alert>
 
     <Card><CardHeader><CardTitle className="text-base">O que gerar</CardTitle></CardHeader><CardContent className="space-y-4">
+      <div className="space-y-1"><Label>Conteúdo</Label><Select value={visao} onValueChange={v => { setVisao(v); if (v === "saldos") setFormato("mensal"); }}><SelectTrigger aria-label="Conteúdo do relatório"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="saldos">Saldos e previsão mensal</SelectItem><SelectItem value="pagamentos">Pagamentos preparados e pagos</SelectItem></SelectContent></Select></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-1"><Label>Tipo de relatório</Label>
           <Select value={tipo} onValueChange={v => setTipo(v as TipoRelatorioHe)}><SelectTrigger aria-label="Tipo de relatório"><SelectValue /></SelectTrigger><SelectContent>
@@ -126,7 +134,7 @@ export default function RelatoriosTab() {
             <SelectItem value="interno">Interno (com valores)</SelectItem>
           </SelectContent></Select></div>
         <div className="space-y-1"><Label>Formato</Label>
-          <Select value={formato} onValueChange={v => setFormato(v as FormatoRelatorioHe)}><SelectTrigger aria-label="Formato do relatório"><SelectValue /></SelectTrigger><SelectContent>
+          <Select disabled={visao === "saldos"} value={formato} onValueChange={v => setFormato(v as FormatoRelatorioHe)}><SelectTrigger aria-label="Formato do relatório"><SelectValue /></SelectTrigger><SelectContent>
             <SelectItem value="mensal">Detalhado por mês (um ou vários meses)</SelectItem>
             <SelectItem value="anual">Resumo anual</SelectItem>
           </SelectContent></Select></div>
@@ -140,7 +148,7 @@ export default function RelatoriosTab() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label>Situação do pagamento</Label>
-          <Select value={situacao} onValueChange={v => setSituacao(v as SituacaoRelatorioHe)}><SelectTrigger aria-label="Situação do pagamento"><SelectValue /></SelectTrigger><SelectContent>
+          <Select disabled={visao === "saldos"} value={situacao} onValueChange={v => setSituacao(v as SituacaoRelatorioHe)}><SelectTrigger aria-label="Situação do pagamento"><SelectValue /></SelectTrigger><SelectContent>
             {SITUACOES.map(s => <SelectItem key={s.valor} value={s.valor}>{s.nome}</SelectItem>)}
           </SelectContent></Select></div>
         <div className="space-y-1"><Label>Unidade de lotação</Label>
@@ -169,14 +177,16 @@ export default function RelatoriosTab() {
       <p>Não foi possível carregar as horas extras: {erroDados.message}</p>
       <Button variant="outline" onClick={() => { void movimentos.refetch(); void estrutura.refetch(); }}><RefreshCw className="mr-2 h-4 w-4" />Tentar novamente</Button>
     </div> : carregando ? <p className="py-8 text-center text-muted-foreground">Carregando horas extras...</p> : relatorio && <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      {visao === "pagamentos" && <div className="grid gap-3 sm:grid-cols-3">
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Colaboradores</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{relatorio.totalColaboradores}</p><p className="text-xs text-muted-foreground">{formato === "anual" ? `Ano de ${ano}` : filtros.inicio === filtros.fim ? nomeCompetencia(filtros.inicio) : `${nomeCompetencia(filtros.inicio)} a ${nomeCompetencia(filtros.fim)}`}</p></CardContent></Card>
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Horas extras</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatarMinutos(relatorio.minutos)}</p><p className="text-xs text-muted-foreground">Soma do período filtrado</p></CardContent></Card>
-        {tipo === "interno" && <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total a pagar no período</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatarDinheiro(relatorio.valor)}</p><p className="text-xs text-muted-foreground">Pendente {formatarDinheiro(relatorio.valorPendente)} • Pago {formatarDinheiro(relatorio.valorPago)}</p></CardContent></Card>}
+        {tipo === "interno" && <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Pagamentos preparados e pagos</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatarDinheiro(relatorio.valor)}</p><p className="text-xs text-muted-foreground">Pendente {formatarDinheiro(relatorio.valorPendente)} • Pago {formatarDinheiro(relatorio.valorPago)}</p></CardContent></Card>}
       </div>
+      }
+      {visao === "saldos" && <p className="rounded-md border bg-muted/30 p-3 text-sm">Saldo das origens até o fim de cada mês, na situação atual — não é um fechamento histórico. Crédito disponível é acumulado e não inclui horas já reservadas ou pagas. A previsão usa a tarifa atual, caso todo esse crédito seja convertido em pagamento; não abate automaticamente débitos nem efetua pagamento. Não some saldos de meses diferentes. {tipo === "interno" && "Valores pendentes e pagos mantêm as tarifas utilizadas, inclusive exceções."}</p>}
       {cpfs.error && <p role="alert" className="text-sm text-destructive">Não foi possível carregar os CPFs: {cpfs.error.message}. <Button variant="link" className="h-auto p-0" onClick={() => void cpfs.refetch()}>Tentar novamente</Button></p>}
       {!cpfs.isFetching && !cpfs.error && semCpfs && <p className="text-sm text-muted-foreground">Há colaborador(es) com CPF “Não informado”: o CPF aparece quando está no cadastro e é permitido pelo seu acesso.</p>}
-      {!tabela ? <Card><CardContent className="py-10 text-center text-muted-foreground">Nenhuma hora extra preparada para pagamento nos filtros selecionados.</CardContent></Card>
+      {!tabela ? <Card><CardContent className="py-10 text-center text-muted-foreground">Nenhum registro encontrado nos filtros selecionados.</CardContent></Card>
         : <div className="overflow-x-auto rounded-md border" aria-label="Prévia do relatório">
           <table className="w-full text-sm">
             <thead><tr className="border-b bg-muted/60">{tabela.cabecalhos.map((c, i) => <th key={c} className={`whitespace-nowrap p-2 font-medium ${i >= 3 || (formato === "anual" && i >= 2) ? "text-right" : "text-left"}`}>{c}</th>)}</tr></thead>
@@ -185,7 +195,7 @@ export default function RelatoriosTab() {
               : <tr key={n} className={`border-b ${estiloLinha[linha.tipo]}`}>{linha.celulas.map((celula, i) => <td key={i} className={`whitespace-pre-line p-2 ${i >= 3 || (formato === "anual" && i >= 2) ? "text-right whitespace-nowrap" : ""}`}>{celula}</td>)}</tr>)}</tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">O dia mostrado é o dia trabalhado que gerou a hora extra. Gerar relatório é só consulta: não paga, não estorna e não altera horas.</p>
+      <p className="text-xs text-muted-foreground">Gerar relatório é só consulta: não paga, não estorna e não altera horas.</p>
     </>}
   </section>;
 }

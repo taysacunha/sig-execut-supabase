@@ -1,0 +1,3 @@
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('escala_trabalho_privado.confirmar_presenca(uuid,jsonb,text)'::regprocedure) INTO d;
+IF position('minutos:=CASE WHEN item ? ''horarios''' in d)=0 THEN RAISE EXCEPTION 'Definição da presença inesperada'; END IF;
+d:=replace(d,'minutos:=CASE WHEN item ? ''horarios'' THEN escala_trabalho_privado.minutos_turnos(item->''horarios'') ELSE (item->>''minutos_trabalhados'')::integer END;', 'minutos:=escala_trabalho_privado.minutos_turnos(item->''horarios'');'); EXECUTE d; END $$;

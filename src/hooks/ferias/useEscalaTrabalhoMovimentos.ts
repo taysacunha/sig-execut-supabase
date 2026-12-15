@@ -104,9 +104,9 @@ export const useSubstituirBaixa = () => useAcao<CorrigirBaixa, string>(d => supa
   p_motivo: d.motivo, p_justificativa: d.justificativa, p_motivo_edicao: d.motivoEdicao,
 }));
 
-export interface NovoPagamentoHe { chave: string; colaborador: string; competencia: string; dia: string; itens: { origem_id: string; minutos: number; valor_hora: number }[]; justificativa: string }
+export interface NovoPagamentoHe { excepcional?: boolean; motivoTarifa?: string; chave: string; colaborador: string; competencia: string; dia: string; itens: { origem_id: string; minutos: number; valor_hora: number }[]; justificativa: string }
 export const usePrepararHe = () => useAcao<NovoPagamentoHe, string>(d => supabase.rpc("escala_trabalho_preparar_he", {
-  p_chave: d.chave, p_colaborador: d.colaborador, p_competencia: d.competencia, p_dia: d.dia, p_itens: d.itens, p_justificativa: d.justificativa,
+  p_chave: d.chave, p_colaborador: d.colaborador, p_competencia: d.competencia, p_dia: d.dia, p_itens: d.itens.map(i => ({ ...i, tarifa_excepcional: d.excepcional ?? false, justificativa_tarifa: d.motivoTarifa?.trim() || null })), p_justificativa: d.justificativa,
 }));
 
 export interface AlterarPagamento { quitacao: string; esperado: string; status: "pendente" | "pago" | "estornado"; data: string | null; justificativa: string }

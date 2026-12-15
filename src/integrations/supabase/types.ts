@@ -2452,6 +2452,7 @@ export type Database = {
           grupo_dia_id: string | null
           grupo_nome_snapshot: string | null
           he_reservada_snapshot_minutos: number
+          horarios_realizados: Json | null
           id: string
           justificativa: string | null
           lider_snapshot: boolean
@@ -2482,6 +2483,7 @@ export type Database = {
           grupo_dia_id?: string | null
           grupo_nome_snapshot?: string | null
           he_reservada_snapshot_minutos?: number
+          horarios_realizados?: Json | null
           id?: string
           justificativa?: string | null
           lider_snapshot?: boolean
@@ -2511,6 +2513,7 @@ export type Database = {
           grupo_dia_id?: string | null
           grupo_nome_snapshot?: string | null
           he_reservada_snapshot_minutos?: number
+          horarios_realizados?: Json | null
           id?: string
           justificativa?: string | null
           lider_snapshot?: boolean
@@ -2990,6 +2993,7 @@ export type Database = {
       }
       escala_trabalho_quitacoes_he: {
         Row: {
+          cargo_nome_snapshot: string | null
           chave_operacao: string
           colaborador_id: string
           competencia: string
@@ -3000,11 +3004,14 @@ export type Database = {
           estorno_justificativa: string | null
           id: string
           justificativa: string
+          justificativa_tarifa: string | null
           status: string
+          tarifa_excepcional: boolean
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          cargo_nome_snapshot?: string | null
           chave_operacao: string
           colaborador_id: string
           competencia: string
@@ -3015,10 +3022,13 @@ export type Database = {
           estorno_justificativa?: string | null
           id?: string
           justificativa: string
+          justificativa_tarifa?: string | null
           status?: string
+          tarifa_excepcional?: boolean
           updated_at?: string
         }
         Update: {
+          cargo_nome_snapshot?: string | null
           chave_operacao?: string
           colaborador_id?: string
           competencia?: string
@@ -3029,7 +3039,9 @@ export type Database = {
           estorno_justificativa?: string | null
           id?: string
           justificativa?: string
+          justificativa_tarifa?: string | null
           status?: string
+          tarifa_excepcional?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -3826,6 +3838,7 @@ export type Database = {
           is_active: boolean | null
           nome: string
           updated_at: string | null
+          valor_hora_extra: number | null
         }
         ComputedFields: never
         Insert: {
@@ -3834,6 +3847,7 @@ export type Database = {
           is_active?: boolean | null
           nome: string
           updated_at?: string | null
+          valor_hora_extra?: number | null
         }
         Update: {
           created_at?: string | null
@@ -3841,6 +3855,7 @@ export type Database = {
           is_active?: boolean | null
           nome?: string
           updated_at?: string | null
+          valor_hora_extra?: number | null
         }
         Relationships: []
       }

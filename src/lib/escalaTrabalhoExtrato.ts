@@ -1,3 +1,4 @@
+import { descreverTurnos } from "./escalaTrabalhoPresenca";
 import { normalizeText } from "@/lib/textUtils";
 import type { Database } from "@/integrations/supabase/types";
 import { formatarMinutos, type Alocacao } from "@/lib/escalaTrabalhoCalendario";
@@ -34,7 +35,7 @@ interface DadosExtrato {
   alocacoes: Alocacao[];
   auditoria?: RegistroAuditoria[];
 }
-interface DadosAuditados { status?: string; presenca?: string; minutos_trabalhados?: number | null; data_pagamento?: string | null; estorno_justificativa?: string | null }
+interface DadosAuditados { horarios_realizados?: unknown; status?: string; presenca?: string; minutos_trabalhados?: number | null; data_pagamento?: string | null; estorno_justificativa?: string | null }
 
 const zero = (): SaldoExtrato => ({ debito: 0, disponivel: 0, pendente: 0 });
 const soma = (saldo: SaldoExtrato, efeito: SaldoExtrato): SaldoExtrato => ({
@@ -150,11 +151,11 @@ export function montarExtrato({ colaboradorId, horas, baixas, quitacoes, alocaco
     });
   });
 
-  const adicionarPresenca = (alocacao: Alocacao, presenca: string, minutos: number, registradoEm: string, id = alocacao.id) => adicionar({
+  const adicionarPresenca = (alocacao: Alocacao, presenca: string, minutos: number, registradoEm: string, id = alocacao.id, horarios: unknown = alocacao.horarios_realizados) => adicionar({
     id: `presenca-${id}`, categoria: "presenca", dia: alocacao.dia, registradoEm, prioridade: 5,
     titulo: presenca === "presente" ? "Presença confirmada" : "Ausência confirmada",
     descricao: presenca === "presente"
-      ? `${formatarMinutos(minutos)} trabalhados • saldo ao escalar: ${formatarMinutos(alocacao.debito_snapshot_minutos)} devidos e ${formatarMinutos(alocacao.credito_snapshot_minutos)} disponíveis`
+      ? `${formatarMinutos(minutos)} trabalhados • ${descreverTurnos(horarios)} • saldo ao escalar: ${formatarMinutos(alocacao.debito_snapshot_minutos)} devidos e ${formatarMinutos(alocacao.credito_snapshot_minutos)} disponíveis`
       : "Nenhum débito foi criado automaticamente pela ausência.",
     justificativa: alocacao.justificativa, minutos, valor: null, efeito: zero(), alocacao,
   });
@@ -164,7 +165,7 @@ export function montarExtrato({ colaboradorId, horas, baixas, quitacoes, alocaco
       const antes = dadosAuditados(registro.dados_anteriores); const depois = dadosAuditados(registro.dados_novos);
       if (antes.presenca === "pendente" && (depois.presenca === "presente" || depois.presenca === "ausente")) {
         const minutos = depois.presenca === "presente" ? depois.minutos_trabalhados ?? alocacao.minutos_trabalhados ?? 0 : 0;
-        adicionarPresenca(alocacao, depois.presenca, minutos, registro.created_at, registro.id);
+        adicionarPresenca(alocacao, depois.presenca, minutos, registro.created_at, registro.id, depois.horarios_realizados);
       } else if (antes.presenca !== "pendente" && depois.presenca === "pendente") adicionar({
         id: `desfazer-presenca-${registro.id}`, categoria: "estorno", dia: dataLocal(registro.created_at), registradoEm: registro.created_at, prioridade: 10,
         titulo: "Presença desfeita", descricao: "A alocação voltou para pendente; os lançamentos vinculados foram estornados antes disso.",

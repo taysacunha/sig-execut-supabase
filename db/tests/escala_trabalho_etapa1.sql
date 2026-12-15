@@ -70,7 +70,7 @@ BEGIN
   IF NOT falhou THEN RAISE EXCEPTION 'Origem estornada foi reutilizada'; END IF;
   lote:=public.escala_trabalho_lancar_lote(gen_random_uuid(),ARRAY[c1],'2096-11-03','credito',300,'hora_extra','Teste: 5h extras');
   SELECT id INTO credito FROM public.escala_trabalho_horas WHERE lote_id=lote;
-  he:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2096-11-01','2096-11-06',jsonb_build_array(jsonb_build_object('origem_id',credito,'minutos',300,'valor_hora',80)),'Teste: pagamento de 5h a R$80');
+  he:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2096-11-01','2096-11-06',jsonb_build_array(jsonb_build_object('origem_id',credito,'minutos',300,'valor_hora',80,'tarifa_excepcional',true,'justificativa_tarifa','Tarifa excepcional do teste')),'Teste: pagamento de 5h a R$80');
   SELECT sum(valor_total) INTO total FROM public.escala_trabalho_baixas WHERE quitacao_id=he;
   IF total<>400 THEN RAISE EXCEPTION '80 reais x 5h deve resultar em 400 reais'; END IF;
   SELECT * INTO saldo FROM public.escala_trabalho_saldo(c1,'2096-11-10');

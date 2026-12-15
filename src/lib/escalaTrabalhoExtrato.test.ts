@@ -102,12 +102,13 @@ describe("extrato individual e saldo após cada movimento", () => {
       updated_at: "2026-11-22T12:00:00Z",
     } as Alocacao;
     const historico = [
-      audit("aa1", "a1", "2026-11-21T18:00:00Z", { presenca: "pendente" }, { presenca: "presente", minutos_trabalhados: 180 }),
+      audit("aa1", "a1", "2026-11-21T18:00:00Z", { presenca: "pendente" }, { presenca: "presente", minutos_trabalhados: 180, horarios_realizados: [{ turno: "manha", entrada: "08:00", saida: "11:00" }] }),
       audit("aa2", "a1", "2026-11-22T12:00:00Z", { presenca: "presente", minutos_trabalhados: 180 }, { presenca: "pendente", minutos_trabalhados: null }),
     ];
     const extrato = montarExtrato(dados([], [], [], [alocacao], historico));
     expect(extrato.eventos.map(e => e.titulo)).toEqual(["Presença confirmada", "Presença desfeita"]);
     expect(extrato.eventos[0].descricao).toContain("3h trabalhados");
+    expect(extrato.eventos[0].descricao).toContain("Manhã: 08:00–11:00");
     expect(extrato.saldoFinal).toEqual({ debito: 0, disponivel: 0, pendente: 0 });
   });
 });

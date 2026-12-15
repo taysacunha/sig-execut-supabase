@@ -104,4 +104,5 @@ export interface ItemConfirmacaoPresenca {
   minutos_trabalhados: number;
   aplicar_sugestao: boolean;
   updated_at: string;
+  horarios?: import("./escalaTrabalhoPresenca").TurnoRealizado[];
 }

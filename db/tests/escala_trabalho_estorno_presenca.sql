@@ -11,7 +11,7 @@ BEGIN
  PERFORM public.escala_trabalho_lancar_lote(gen_random_uuid(),ARRAY[c],'2097-10-30','debito',120,'falta','Teste: dívida de 2h');
  INSERT INTO public.escala_trabalho_sabados(dia,unidade,hora_inicio,hora_fim) VALUES('2097-11-02','bessa','08:00','11:00') RETURNING id INTO s;
  a:=public.escala_trabalho_alocar_individual(gen_random_uuid(),s,c);
- PERFORM public.escala_trabalho_confirmar_presenca(gen_random_uuid(),jsonb_build_array(jsonb_build_object('alocacao_id',a,'presenca','presente','minutos_trabalhados',180,'aplicar_sugestao',true,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a))),'Teste: aplicação de sugestão');
+ PERFORM public.escala_trabalho_confirmar_presenca(gen_random_uuid(),jsonb_build_array(jsonb_build_object('alocacao_id',a,'presenca','presente','horarios',jsonb_build_array(jsonb_build_object('turno','manha','entrada','08:00','saida','11:00')),'minutos_trabalhados',180,'aplicar_sugestao',true,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a))),'Teste: aplicação de sugestão');
  SELECT id INTO h FROM public.escala_trabalho_horas WHERE colaborador_id=c AND natureza='credito';
  SELECT id INTO b FROM public.escala_trabalho_baixas WHERE origem_id IN(SELECT id FROM public.escala_trabalho_horas WHERE colaborador_id=c);
  falhou:=false;

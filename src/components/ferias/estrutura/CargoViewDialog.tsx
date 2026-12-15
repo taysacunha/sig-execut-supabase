@@ -13,7 +13,7 @@ import { Users, Loader2 } from "lucide-react";
 interface CargoViewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  cargo: { id: string; nome: string; is_active?: boolean | null } | null;
+  cargo: { id: string; nome: string; is_active?: boolean | null; valor_hora_extra?: number | null } | null;
 }
 
 const CargoViewDialog = ({ open, onOpenChange, cargo }: CargoViewDialogProps) => {
@@ -57,6 +57,7 @@ const CargoViewDialog = ({ open, onOpenChange, cargo }: CargoViewDialogProps) =>
           <DialogDescription>Visão geral dos colaboradores deste cargo.</DialogDescription>
         </DialogHeader>
 
+        <p className="rounded-md border bg-muted/30 p-3 text-sm">Valor da hora extra: <strong>{cargo.valor_hora_extra == null ? "Não cadastrado" : Number(cargo.valor_hora_extra).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong></p>
         <section>
           <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
             <Users className="h-4 w-4 text-muted-foreground" />

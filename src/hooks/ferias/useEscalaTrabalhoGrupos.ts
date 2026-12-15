@@ -22,12 +22,13 @@ export function useEscalaTrabalhoGrupos() {
         todasPaginas((a, b) => supabase.from("ferias_colaboradores").select("id,nome,status,unidade_id,setor_titular_id,cargo_id").order("nome").order("id").range(a, b)),
         todasPaginas((a, b) => supabase.from("ferias_unidades").select("id,nome").order("id").range(a, b)),
         todasPaginas((a, b) => supabase.from("ferias_setores").select("id,nome,unidade_id").order("id").range(a, b)),
-        todasPaginas((a, b) => supabase.from("ferias_cargos").select("id,nome").order("id").range(a, b)),
+        todasPaginas((a, b) => supabase.from("ferias_cargos").select("id,nome,valor_hora_extra").order("id").range(a, b)),
       ]);
       const colaboradores: ColaboradorGrupo[] = pessoas.map(c => ({ ...c,
         unidade: unidades.find(u => u.id === c.unidade_id)?.nome ?? "Sem unidade",
         setor: setores.find(s => s.id === c.setor_titular_id)?.nome ?? "Sem setor",
         cargo: cargos.find(cargo => cargo.id === c.cargo_id)?.nome ?? "Não informado",
+        valor_hora_extra: cargos.find(cargo => cargo.id === c.cargo_id)?.valor_hora_extra ?? null,
       }));
       return { grupos, membros, colaboradores, unidades, setores };
     },

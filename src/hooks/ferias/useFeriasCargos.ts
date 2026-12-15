@@ -6,6 +6,7 @@ export const FERIAS_CARGOS_QUERY_KEY = ["ferias-cargos"] as const;
 export interface Cargo {
   id: string;
   nome: string;
+  valor_hora_extra?: number | null;
   is_active: boolean | null;
   created_at: string | null;
   updated_at: string | null;

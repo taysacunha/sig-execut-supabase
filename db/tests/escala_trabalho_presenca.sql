@@ -22,7 +22,7 @@ BEGIN
   a1:=public.escala_trabalho_alocar_individual(gen_random_uuid(),sabado,c1);
   a2:=public.escala_trabalho_alocar_individual(gen_random_uuid(),sabado,c2);
   a3:=public.escala_trabalho_alocar_individual(gen_random_uuid(),sabado,c3);
-  SELECT jsonb_agg(jsonb_build_object('alocacao_id',a.id,'presenca',CASE WHEN a.id=a3 THEN 'ausente' ELSE 'presente' END,'minutos_trabalhados',CASE WHEN a.id=a3 THEN 0 ELSE 180 END,'aplicar_sugestao',a.id<>a3,'updated_at',a.updated_at) ORDER BY a.id) INTO itens
+  SELECT jsonb_agg(jsonb_build_object('alocacao_id',a.id,'presenca',CASE WHEN a.id=a3 THEN 'ausente' ELSE 'presente' END,'horarios',jsonb_build_array(jsonb_build_object('turno','manha','entrada','08:00','saida','11:00')),'minutos_trabalhados',CASE WHEN a.id=a3 THEN 0 ELSE 180 END,'aplicar_sugestao',a.id<>a3,'updated_at',a.updated_at) ORDER BY a.id) INTO itens
   FROM public.escala_trabalho_alocacoes a WHERE a.id IN(a1,a2,a3);
   n:=public.escala_trabalho_confirmar_presenca(chave,itens,'Teste: conferência de três pessoas');
   IF n<>3 THEN RAISE EXCEPTION 'Quantidade de presenças incorreta'; END IF;

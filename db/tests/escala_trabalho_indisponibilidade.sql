@@ -34,7 +34,7 @@ BEGIN
   IF NOT falhou THEN RAISE EXCEPTION 'Motivo de débito fora da lista foi aceito'; END IF;
   lote:=public.escala_trabalho_lancar_lote(gen_random_uuid(),ARRAY[c1],'2096-11-01','credito',300,'hora_extra','Teste: 5 horas extras');
   SELECT id INTO origem FROM public.escala_trabalho_horas WHERE lote_id=lote;
-  q:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2096-11-01','2096-11-02',jsonb_build_array(jsonb_build_object('origem_id',origem,'minutos',300,'valor_hora',80)),'Teste de reserva para pagamento');
+  q:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2096-11-01','2096-11-02',jsonb_build_array(jsonb_build_object('origem_id',origem,'minutos',300,'valor_hora',80,'tarifa_excepcional',true,'justificativa_tarifa','Tarifa excepcional do teste')),'Teste de reserva para pagamento');
   SELECT * INTO saldo FROM public.escala_trabalho_saldo_detalhado(c1,'2096-11-03');
   IF saldo.credito_disponivel_minutos<>0 OR saldo.he_reservada_minutos<>300 OR saldo.saldo_total_minutos<>300 OR saldo.valor_pendente<>400 THEN RAISE EXCEPTION 'Reserva não distinguiu saldo credor de horas disponíveis'; END IF;
   a:=public.escala_trabalho_alocar_individual(gen_random_uuid(),s1,c1);

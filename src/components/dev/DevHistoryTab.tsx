@@ -52,7 +52,7 @@ const emptyForm = {
 const isLegacyEntry = (entry: DevLogEntry) =>
   entry.source === "legacy_item"
   || entry.source === "legacy_reconciliation"
-  || Boolean(entry.legacy_key)
+  || (Boolean(entry.legacy_key) && entry.source !== "lovable")
   || entry.title?.startsWith("Recuperação do acervo legado");
 
 
@@ -209,8 +209,9 @@ export function DevHistoryTab({ systems, hourlyRate, entries }: Props) {
       doc.setFontSize(8);
       doc.setFont("helvetica", "bold");
       doc.text("Data", 14, y);
-      doc.text("Funcionalidade", 38, y);
-      doc.text("Descrição", 110, y);
+      doc.text("Tipo", 38, y);
+      doc.text("Funcionalidade", 61, y);
+      doc.text("Descrição", 132, y);
       doc.text("Horas", hoursX, y, { align: "right" });
       if (showValue) doc.text("Valor (R$)", 280, y, { align: "right" });
       y += 5;
@@ -229,13 +230,14 @@ export function DevHistoryTab({ systems, hourlyRate, entries }: Props) {
 
       for (const e of items) {
         doc.setFontSize(8);
-        const titleLines = doc.splitTextToSize(e.title, 69);
-        const descLines = e.description ? doc.splitTextToSize(e.description, hoursX - 120) : [""];
+        const titleLines = doc.splitTextToSize(e.title, 68);
+        const descLines = e.description ? doc.splitTextToSize(e.description, hoursX - 140) : [""];
         const rowH = Math.max(titleLines.length, descLines.length) * LINE_H + 1;
         if (y + rowH > pageHeight - 15) { doc.addPage(); y = 15; printHeader(); }
         doc.text(formatDate(e.occurred_on), 14, y);
-        doc.text(titleLines, 38, y);
-        doc.text(descLines, 110, y);
+        doc.text(DEV_CHANGE_TYPES.find(t => t.value === e.change_type)?.label ?? e.change_type, 38, y);
+        doc.text(titleLines, 61, y);
+        doc.text(descLines, 132, y);
         doc.text(Number(e.hours).toFixed(1), hoursX, y, { align: "right" });
         if (showValue) {
           doc.text((Number(e.hours) * hourlyRate).toLocaleString("pt-BR", { minimumFractionDigits: 2 }), 280, y, { align: "right" });

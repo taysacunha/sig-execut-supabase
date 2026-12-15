@@ -1,0 +1,8 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { formatarDinheiro } from "@/lib/escalaTrabalhoHoras";
+interface Props { id: string; cargo?: string; tarifa: number | null; valor: string; onChange: (v: string) => void; excepcional: boolean; onExcepcional: (v: boolean) => void; motivo: string; onMotivo: (v: string) => void }
+export default function TarifaHeCampo({ id, cargo, tarifa, valor, onChange, excepcional, onExcepcional, motivo, onMotivo }: Props) {
+  return <div className="space-y-2 rounded-md border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">{tarifa !== null ? `${cargo}: padrão ${formatarDinheiro(tarifa)}/h.` : "Cargo sem tarifa: cadastre em Estrutura > Cargos ou escolha valor excepcional."}</p><label className="flex items-center gap-2 text-sm"><Checkbox checked={excepcional} onCheckedChange={v => onExcepcional(v === true)} />Usar valor excepcional nesta operação</label><div className="grid gap-2 sm:grid-cols-2"><div><Label htmlFor={id}>Valor da hora extra (R$)</Label><Input id={id} type="number" min="0.01" step="0.01" value={excepcional ? valor : tarifa ?? ""} readOnly={!excepcional} onChange={e => onChange(e.target.value)} /></div>{excepcional && <div><Label htmlFor={`${id}-motivo`}>Motivo da tarifa excepcional</Label><Input id={`${id}-motivo`} value={motivo} onChange={e => onMotivo(e.target.value)} placeholder="Justifique a exceção" /></div>}</div><p className="text-xs text-muted-foreground">A exceção não altera o cargo. Pagamentos preparados mantêm a tarifa utilizada.</p></div>;
+}

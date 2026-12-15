@@ -28,6 +28,7 @@ import { useFeriasCargos, FERIAS_CARGOS_QUERY_KEY } from "@/hooks/ferias/useFeri
 const schema = z.object({
   nome: z.string().min(1, "Nome é obrigatório"),
   is_active: z.boolean(),
+  valor_hora_extra: z.string().refine(v => !v || (Number(v) > 0 && Number.isFinite(Number(v))), "Informe um valor positivo"),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -39,6 +40,7 @@ interface CargoDialogProps {
     id: string;
     nome: string;
     is_active: boolean | null;
+    valor_hora_extra?: number | null;
   } | null;
 }
 
@@ -51,6 +53,7 @@ const CargoDialog = ({ open, onOpenChange, cargo }: CargoDialogProps) => {
     defaultValues: {
       nome: "",
       is_active: true,
+      valor_hora_extra: "",
     },
   });
 
@@ -62,12 +65,14 @@ const CargoDialog = ({ open, onOpenChange, cargo }: CargoDialogProps) => {
       if (cargo) {
         form.reset({
           nome: cargo.nome,
+          valor_hora_extra: cargo.valor_hora_extra == null ? "" : String(cargo.valor_hora_extra),
           is_active: cargo.is_active ?? true, // Fallback to true if null/undefined
         });
       } else {
         form.reset({
           nome: "",
           is_active: true,
+      valor_hora_extra: "",
         });
       }
     }
@@ -81,6 +86,7 @@ const CargoDialog = ({ open, onOpenChange, cargo }: CargoDialogProps) => {
           .update({
             nome: data.nome,
             is_active: data.is_active,
+            valor_hora_extra: data.valor_hora_extra ? Number(data.valor_hora_extra) : null,
           })
           .eq("id", cargo.id);
         if (error) throw error;
@@ -88,12 +94,14 @@ const CargoDialog = ({ open, onOpenChange, cargo }: CargoDialogProps) => {
         const { error } = await supabase.from("ferias_cargos").insert({
           nome: data.nome,
           is_active: data.is_active,
+            valor_hora_extra: data.valor_hora_extra ? Number(data.valor_hora_extra) : null,
         });
         if (error) throw error;
       }
     },
     onSuccess: () => {
       queryClient.refetchQueries({ queryKey: ["ferias-cargos"] });
+      queryClient.invalidateQueries({ queryKey: ["escala-trabalho-estrutura"] });
       queryClient.refetchQueries({ queryKey: ["ferias-colaboradores-por-cargo"] });
       toast.success(isEditing ? "Cargo atualizado" : "Cargo criado");
       onOpenChange();
@@ -142,6 +150,8 @@ const CargoDialog = ({ open, onOpenChange, cargo }: CargoDialogProps) => {
                 </FormItem>
               )}
             />
+
+            <FormField control={form.control} name="valor_hora_extra" render={({ field }) => <FormItem><FormLabel>Valor da hora extra (R$)</FormLabel><FormControl><Input type="number" min="0.01" step="0.01" {...field} /></FormControl><p className="text-xs text-muted-foreground">Tarifa enviada pelo contador. Pagamentos já preparados mantêm o valor registrado.</p><FormMessage /></FormItem>} />
 
             <FormField
               control={form.control}

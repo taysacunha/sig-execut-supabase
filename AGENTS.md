@@ -60,3 +60,8 @@
 - Saving a preview goes through `resumoSalvamento` and a confirmation whenever a form would stay pending or a vacation would be saved as an exception; unselected conflicts must never be dropped silently.
 - The sale period comes from the annual form (`quinzena_venda`, default second period) and is persisted with matching per-period day columns; never hard-code the period in the generator.
 
+
+## Attendance and overtime rates
+- Calculate actual morning/afternoon attendance through `escalaTrabalhoPresenca` and validate clock times in the permission-scoped attendance RPC; confirmation automatically consumes eligible debts then creates only the surplus credit, while allocation alone never posts hours.
+- Resolve current cargo HE tariffs through the shared `useTarifaHe`/`TarifaHeCampo`; exceptional rates require an explicit operation flag and reason, checked in the payment RPC, and payment items preserve historical values and cargo identity.
+- Keep monthly balance forecasts in `escalaTrabalhoSaldosMensais`, separate from prepared/paid reports; available credits exclude active consumption, forecasts use current cargo rates and are not immutable closing snapshots. Accountant exports allow only non-monetary columns.

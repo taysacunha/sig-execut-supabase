@@ -74,7 +74,7 @@ BEGIN
   PERFORM public.escala_trabalho_baixar_total(chave,c1,'debito',null,'2098-12-12',60,'desconto_folha','Teste: desconto manual',ARRAY[hd]);
   IF NOT EXISTS(SELECT 1 FROM public.escala_trabalho_baixas WHERE grupo_baixa_id=chave AND motivo='desconto_folha' AND minutos=60) THEN RAISE EXCEPTION 'Desconto manual não registrado'; END IF;
 
-  q:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2098-12-01','2098-12-12',jsonb_build_array(jsonb_build_object('origem_id',h2,'minutos',120,'valor_hora',80)),'Teste: pagamento reservado');
+  q:=public.escala_trabalho_preparar_he(gen_random_uuid(),c1,'2098-12-01','2098-12-12',jsonb_build_array(jsonb_build_object('origem_id',h2,'minutos',120,'valor_hora',80,'tarifa_excepcional',true,'justificativa_tarifa','Tarifa excepcional do teste')),'Teste: pagamento reservado');
   falhou:=false;
   BEGIN PERFORM public.escala_trabalho_baixar_total(gen_random_uuid(),c1,'credito',null,'2098-12-12',240,'folga','Teste: reuso de pagamento',ARRAY[h1,h2]); EXCEPTION WHEN raise_exception THEN falhou:=true; END;
   IF NOT falhou THEN RAISE EXCEPTION 'Horas reservadas utilizadas de novo'; END IF;
@@ -84,8 +84,8 @@ BEGIN
   a1:=public.escala_trabalho_alocar_individual(gen_random_uuid(),sabado,c1);
   a2:=public.escala_trabalho_alocar_individual(gen_random_uuid(),sabado,c2);
   PERFORM public.escala_trabalho_confirmar_presenca(gen_random_uuid(),jsonb_build_array(
-    jsonb_build_object('alocacao_id',a1,'presenca','presente','minutos_trabalhados',180,'aplicar_sugestao',false,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a1)),
-    jsonb_build_object('alocacao_id',a2,'presenca','presente','minutos_trabalhados',180,'aplicar_sugestao',false,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a2))),'Teste: presença compartilhada');
+    jsonb_build_object('alocacao_id',a1,'presenca','presente','horarios',jsonb_build_array(jsonb_build_object('turno','manha','entrada','08:00','saida','11:00')),'minutos_trabalhados',180,'aplicar_sugestao',false,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a1)),
+    jsonb_build_object('alocacao_id',a2,'presenca','presente','horarios',jsonb_build_array(jsonb_build_object('turno','manha','entrada','08:00','saida','11:00')),'minutos_trabalhados',180,'aplicar_sugestao',false,'updated_at',(SELECT updated_at FROM public.escala_trabalho_alocacoes WHERE id=a2))),'Teste: presença compartilhada');
 
   PERFORM set_config('request.jwt.claim.sub',coalesce(editor,gen_random_uuid())::text,true);
   falhou:=false;
@@ -96,7 +96,7 @@ BEGIN
   BEGIN DELETE FROM public.escala_trabalho_horas WHERE id=h1; EXCEPTION WHEN insufficient_privilege THEN falhou:=true; END;
   IF NOT falhou THEN RAISE EXCEPTION 'Exclusão direta liberada'; END IF;
   res:=public.escala_trabalho_excluir_definitivo(c1,'Teste: limpar todos os registros');
-  IF (res->>'lancamentos')::integer<>3 OR (res->>'pagamentos')::integer<>1 OR (res->>'escalas')::integer<>1 THEN RAISE EXCEPTION 'Resumo de exclusão incorreto: %',res; END IF;
+  IF (res->>'lancamentos')::integer<>4 OR (res->>'pagamentos')::integer<>1 OR (res->>'escalas')::integer<>1 THEN RAISE EXCEPTION 'Resumo de exclusão incorreto: %',res; END IF;
   IF EXISTS(SELECT 1 FROM public.escala_trabalho_horas WHERE colaborador_id=c1) OR EXISTS(SELECT 1 FROM public.escala_trabalho_baixas WHERE origem_id=ANY(ARRAY[h1,h2,hd]))
    OR EXISTS(SELECT 1 FROM public.escala_trabalho_quitacoes_he WHERE colaborador_id=c1) OR EXISTS(SELECT 1 FROM public.escala_trabalho_alocacoes WHERE colaborador_id=c1)
    OR EXISTS(SELECT 1 FROM public.escala_trabalho_presenca_vinculos WHERE alocacao_id=a1) THEN RAISE EXCEPTION 'Exclusão deixou dependências'; END IF;

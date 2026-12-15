@@ -178,19 +178,20 @@ const CargosTab = () => {
                     <SortIcon field="status" />
                   </button>
                 </TableHead>
+                <TableHead>Hora extra (R$)</TableHead>
                 <TableHead className="w-[100px]">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-8">
+                  <TableCell colSpan={5} className="text-center py-8">
                     Carregando...
                   </TableCell>
                 </TableRow>
               ) : sortedCargos.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     Nenhum cargo encontrado
                   </TableCell>
                 </TableRow>
@@ -209,6 +210,7 @@ const CargosTab = () => {
                         {(cargo.is_active ?? true) ? "Ativo" : "Inativo"}
                       </Badge>
                     </TableCell>
+                    <TableCell>{cargo.valor_hora_extra == null ? "Não cadastrada" : Number(cargo.valor_hora_extra).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Button

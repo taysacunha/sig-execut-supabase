@@ -14,7 +14,7 @@ function alocacao(id: string, colaborador: string, sabado: string, nome = "Ana")
     unidade_cadastro_snapshot: "Bessa", setor_snapshot: "Comercial", debito_snapshot_minutos: 120,
     credito_snapshot_minutos: 60, he_reservada_snapshot_minutos: 0, saldo_snapshot_minutos: -60,
     saldo_total_snapshot_minutos: -60, snapshot_em: "2026-11-01T10:00:00Z", minutos_previstos_snapshot: 180,
-    presenca: "pendente", minutos_trabalhados: null, presenca_confirmada_em: null, presenca_confirmada_por: null,
+    horarios_realizados: null, presenca: "pendente", minutos_trabalhados: null, presenca_confirmada_em: null, presenca_confirmada_por: null,
     status: "ativo", justificativa: null, chave_operacao: id, created_at: "", updated_at: "", created_by: null,
   };
 }

@@ -89,3 +89,14 @@
 - [x] 196 testes aprovados, conferência visual com dados simulados e registro em /dev (6h estimadas).
 - [ ] Carnaval e Sexta-feira Santa de 2027 não estão cadastrados em Feriados (não recorrentes) — a regra de véspera só enxerga feriados cadastrados.
 - [ ] Rhanna gerar novamente a prévia de 2027 para as 5 pendentes e cadastrar o formulário da Clarissa.
+
+## Revisão — presença, tarifas de HE e apresentação
+- [x] Confirmar presença por horários reais manhã/tarde, compensar débitos e gerar sobra automaticamente, com reversão integral.
+- [x] Tarifa por cargo, preenchimento em todos os caminhos e histórico de pagamento preservado; permitir tarifa excepcional justificada só na operação, mesmo com padrão cadastrado.
+- [x] Previsão mensal e saldos nos relatórios, separados de pagamentos pendentes/pagos.
+- [x] Duas colunas de créditos/débitos, colaboradores delimitados e baixa compacta.
+- [x] Corrigir falso bloqueio do lançamento recente /dev e adicionar Tipo ao PDF.
+- [x] Validar regras, banco e telas; registrar entrega da Escala em /dev.
+
+- [ ] Cadastrar tarifas reais enviadas pelo contador em Estrutura > Cargos — aguarda a tabela de valores de Germana.
+- [ ] Homologar presença manhã/tarde, baixa, exceção de tarifa e relatórios com Rhanna/Germana autenticadas — sessão do Supabase externo indisponível; verificações SQL e telas simuladas aprovadas.
