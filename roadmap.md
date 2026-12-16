@@ -113,3 +113,7 @@
 - [x] Botão "Editar" em Horas e baixas e no Extrato: corrige data, horários, tipo, motivo e justificativa no próprio lançamento, sem estorno, com histórico do antes e depois.
 - [x] 221 testes aprovados, verificação no banco com dados descartados e tela conferida com dados simulados; registro em /dev.
 - [ ] Conferir a edição com Rhanna autenticada — sessão externa indisponível para meus testes.
+
+- [x] Escala de plantões: equilíbrio dos externos (menos plantões primeiro, limite de 2 nos passes normais, desempate rotativo e equilíbrio final com troca direta/em ponte); 230 testes e simulação sobre as 11 semanas salvas desde 05/10 aprovados.
+- [ ] Gerar uma semana nova pela tela para conferir a distribuição — a geração precisa de usuário conectado, indisponível no Supabase externo.
+- [ ] Vincular Luis Antônio a locais externos em Locais > Corretores, se ele deve receber plantão externo — decisão de cadastro da Taysa/gestão.

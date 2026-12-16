@@ -20,6 +20,7 @@ import { validateAllRulesCompliance, logViolations, RuleViolation } from "./sche
 import { DecisionTraceEntry, BrokerAllocationDiagnostic, EligibilityExclusion, CompetitionTraceEntry, SubAllocatedForensic, BrokerExternalEligibility, BrokerLocationEligibility, setLastGenerationTrace } from "./generationTrace";
 export type { DecisionTraceEntry, BrokerAllocationDiagnostic, EligibilityExclusion, BrokerExternalEligibility };
 export { getLastGenerationTrace } from "./generationTrace";
+import { equalizeLoad, equityTieRank } from "./scheduleEquity";
 
 // ═══════════════════════════════════════════════════════════
 // INTERFACES PARA RETRY SYSTEM
@@ -268,10 +269,13 @@ interface AllocationContext {
   monthSundayAtLocation?: { [locationId: string]: { [brokerId: string]: number } };
   // SET de IDs de corretores ativos para filtrar location_brokers residuais
   activeBrokerIdsSet: Set<string>;
+  // Semente da semana para o desempate rotativo (evita favorecer sempre os primeiros do cadastro)
+  weekSeed?: number;
 }
 
 const MAX_EXTERNAL_SHIFTS_PER_WEEK = 2;
 const MAX_EXTERNAL_SHIFTS_HARD_CAP = 3; // NUNCA pode exceder 3 - hard limit absoluto
+const EMERGENCY_PASS = 9; // a partir daqui o 3º externo por compensação pode ser considerado
 
 // ═══════════════════════════════════════════════════════════
 // FUNÇÃO AUXILIAR: VERIFICAR 3 DIAS EXTERNOS CONSECUTIVOS
@@ -902,9 +906,11 @@ function checkAbsoluteRules(
   pass: number = 1
 ): { allowed: boolean; reason: string; rule: string } {
   // REGRA ABSOLUTA 1: Máximo de externos por semana
-  // RELAXAMENTO: Em passes 4-5, corretores com compensação pendente (sábado) podem ir até HARD_CAP
+  // EQUIDADE: nos passes normais (1-5) e nos resgates NINGUÉM passa de 2 externos.
+  // O 3º externo só existe na emergência (Etapa 9 em diante), depois que o gate global
+  // confirmou que nenhum colega com menos de 2 pode assumir a vaga.
   const hasCompensation = broker.workedSaturdayLastWeek || context.saturdayInternalWorkers?.has(broker.brokerId);
-  const effectiveLimit = (pass >= 3 && hasCompensation) ? MAX_EXTERNAL_SHIFTS_HARD_CAP : MAX_EXTERNAL_SHIFTS_PER_WEEK;
+  const effectiveLimit = (pass >= EMERGENCY_PASS && hasCompensation) ? MAX_EXTERNAL_SHIFTS_HARD_CAP : MAX_EXTERNAL_SHIFTS_PER_WEEK;
   if (broker.externalShiftCount >= effectiveLimit) {
     return { allowed: false, reason: `Já tem ${broker.externalShiftCount} externos (máx ${effectiveLimit}, pass ${pass})`, rule: "REGRA 1: Máx externos/semana" };
   }
@@ -1415,76 +1421,133 @@ function allocateDemand(
   broker: BrokerQueueItem,
   context: AllocationContext
 ): void {
-  const assignment: ScheduleAssignment = {
+  registerExternal(demand, broker, context);
+  trackQueueAllocation(demand, broker, context);
+}
+
+// Registra o externo em tudo o que as regras consultam (contadores do dia, do Bessa e do fim de semana).
+function registerExternal(
+  demand: ExternalDemand,
+  broker: BrokerQueueItem,
+  context: AllocationContext
+): void {
+  context.assignments.push({
     broker_id: broker.brokerId,
     location_id: demand.locationId,
     assignment_date: demand.dateStr,
     shift_type: demand.shift,
     start_time: demand.startTime,
     end_time: demand.endTime,
-  };
-  
-  context.assignments.push(assignment);
+  });
   broker.externalShiftCount++;
   broker.externalCredit--;
-  
-  // Atualizar dailyExternalAssignments
+
   if (!context.dailyExternalAssignments.has(demand.dateStr)) {
     context.dailyExternalAssignments.set(demand.dateStr, new Set());
   }
   context.dailyExternalAssignments.get(demand.dateStr)!.add(broker.brokerId);
-  
-  // ═══════════════════════════════════════════════════════════
-  // NOVO: Atualizar contador diário de corretores do Bessa com externos
-  // Isso permite bloquear mais de 2 do Bessa em externos no mesmo dia
-  // ═══════════════════════════════════════════════════════════
+
+  // Contador diário de corretores do Bessa com externos (máximo 2 por dia de semana)
   if (broker.internalLocation === "bessa") {
-    const currentCount = context.dailyBessaExternalCount.get(demand.dateStr) || 0;
-    context.dailyBessaExternalCount.set(demand.dateStr, currentCount + 1);
-    console.log(`   📊 Bessa externo +1: ${demand.dateStr} → ${currentCount + 1} corretores`);
+    context.dailyBessaExternalCount.set(demand.dateStr, (context.dailyBessaExternalCount.get(demand.dateStr) || 0) + 1);
   }
-  
-  // Atualizar weekendExternalAssignments
+
   if (demand.dayOfWeek === "saturday" || demand.dayOfWeek === "sunday") {
     context.weekendExternalAssignments.set(broker.brokerId, demand.dayOfWeek);
-    
-    // Se foi alocado para sábado externo, marcar
     if (demand.dayOfWeek === "saturday") {
       context.saturdayExternalWorkers.add(broker.brokerId);
+      if (broker.internalLocation === "bessa") {
+        context.saturdayBessaExternalCount.set(demand.dateStr, (context.saturdayBessaExternalCount.get(demand.dateStr) || 0) + 1);
+      }
     }
   }
-  
-  // Rastrear para atualização de fila de rotação
+}
+
+// Inverso exato de registerExternal: devolve a vaga e desfaz todos os contadores.
+function releaseExternal(
+  demand: ExternalDemand,
+  broker: BrokerQueueItem,
+  context: AllocationContext
+): boolean {
+  const index = context.assignments.findIndex(a =>
+    a.broker_id === broker.brokerId &&
+    a.location_id === demand.locationId &&
+    a.assignment_date === demand.dateStr &&
+    a.shift_type === demand.shift
+  );
+  if (index === -1) return false;
+
+  context.assignments.splice(index, 1);
+  broker.externalShiftCount--;
+  broker.externalCredit++;
+
+  const stillExternalThatDay = context.assignments.some(a =>
+    a.broker_id === broker.brokerId &&
+    a.assignment_date === demand.dateStr &&
+    !context.internalLocationIds?.has(a.location_id)
+  );
+  if (!stillExternalThatDay) {
+    context.dailyExternalAssignments.get(demand.dateStr)?.delete(broker.brokerId);
+  }
+
+  if (broker.internalLocation === "bessa") {
+    context.dailyBessaExternalCount.set(demand.dateStr, Math.max(0, (context.dailyBessaExternalCount.get(demand.dateStr) || 0) - 1));
+  }
+
+  if (demand.dayOfWeek === "saturday" || demand.dayOfWeek === "sunday") {
+    context.weekendExternalAssignments.delete(broker.brokerId);
+    if (demand.dayOfWeek === "saturday") {
+      context.saturdayExternalWorkers.delete(broker.brokerId);
+      if (broker.internalLocation === "bessa") {
+        context.saturdayBessaExternalCount.set(demand.dateStr, Math.max(0, (context.saturdayBessaExternalCount.get(demand.dateStr) || 0) - 1));
+      }
+    }
+  }
+  return true;
+}
+
+// Fila de rotação do local: quem recebeu o plantão vai para o fim da fila.
+function trackQueueAllocation(
+  demand: ExternalDemand,
+  broker: BrokerQueueItem,
+  context: AllocationContext
+): void {
   context.locationAllocationsForQueueUpdate.push({
     location_id: demand.locationId,
     broker_id: broker.brokerId,
     assignment_date: demand.dateStr
   });
-  
-  // Atualizar fila de rotação em memória - REORDENAR para FIFO correto
+
   const locationQueue = context.locationRotationQueues.get(demand.locationId);
-  if (locationQueue) {
-    const queueItemIndex = locationQueue.findIndex(q => q.broker_id === broker.brokerId);
-    if (queueItemIndex !== -1) {
-      const queueItem = locationQueue[queueItemIndex];
-      queueItem.last_assignment_date = demand.dateStr;
-      queueItem.times_assigned = (queueItem.times_assigned || 0) + 1;
-      
-      // ═══════════════════════════════════════════════════════════
-      // CORREÇÃO FIFO: Remover da posição atual e mover para o FINAL
-      // Depois recalcular todas as posições sequencialmente (1, 2, 3...)
-      // ═══════════════════════════════════════════════════════════
-      locationQueue.splice(queueItemIndex, 1); // Remove da posição atual
-      locationQueue.push(queueItem); // Adiciona ao final
-      
-      // Recalcular queue_position para todos (1-indexed)
-      locationQueue.forEach((item, idx) => {
-        item.queue_position = idx + 1;
-      });
-      
-      console.log(`   🔄 FIFO Reordenado: ${broker.brokerName} movido para posição ${locationQueue.length} em ${demand.locationName}`);
-    }
-  }
+  if (!locationQueue) return;
+  const queueItemIndex = locationQueue.findIndex(q => q.broker_id === broker.brokerId);
+  if (queueItemIndex === -1) return;
+
+  const queueItem = locationQueue[queueItemIndex];
+  queueItem.last_assignment_date = demand.dateStr;
+  queueItem.times_assigned = (queueItem.times_assigned || 0) + 1;
+  locationQueue.splice(queueItemIndex, 1);
+  locationQueue.push(queueItem);
+  locationQueue.forEach((item, idx) => {
+    item.queue_position = idx + 1;
+  });
+}
+
+// Quem perdeu o plantão em uma troca deixa de contar na atualização da fila do local.
+function untrackQueueAllocation(
+  demand: ExternalDemand,
+  broker: BrokerQueueItem,
+  context: AllocationContext
+): void {
+  const index = context.locationAllocationsForQueueUpdate.findIndex(entry =>
+    entry.location_id === demand.locationId &&
+    entry.broker_id === broker.brokerId &&
+    entry.assignment_date === demand.dateStr
+  );
+  if (index !== -1) context.locationAllocationsForQueueUpdate.splice(index, 1);
+
+  const queueItem = context.locationRotationQueues.get(demand.locationId)?.find(q => q.broker_id === broker.brokerId);
+  if (queueItem) queueItem.times_assigned = Math.max(0, (queueItem.times_assigned || 0) - 1);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1629,6 +1692,134 @@ function deConsecutivizeExternals(
 // ═══════════════════════════════════════════════════════════
 // FUNÇÃO FINDBROKERFORDEMAND - BUSCA O MELHOR CORRETOR
 // ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
+// REGRAS DO CANDIDATO: única fonte para "este corretor pode assumir esta vaga agora?"
+// Usada pela alocação normal e pelo equilíbrio final, para que as duas nunca divirjam.
+// Retorna null quando pode; caso contrário, a regra e o motivo do bloqueio.
+// ═══════════════════════════════════════════════════════════
+function getCandidateBlock(
+  broker: BrokerQueueItem,
+  demand: ExternalDemand,
+  context: AllocationContext,
+  pass: number,
+  bessaBrokersAvailableSaturday: number
+): { rule: string; reason: string } | null {
+  const isSaturday = demand.dayOfWeek === "saturday";
+  const isSunday = demand.dayOfWeek === "sunday";
+
+  // Proteção de sábado interno (para sábados externos) — apenas passes 1-3
+  if (isSaturday && context.saturdayInternalWorkers?.has(broker.brokerId) && pass <= 3) {
+    return { rule: "REGRA: Reservado Tambaú", reason: `Reservado para Tambaú sábado interno (pass ${pass} <= 3)` };
+  }
+
+  // Sábado EXTERNO = máximo 2 externos na semana (sábado interno não limita)
+  const worksSaturdayExternal = context.saturdayExternalWorkers?.has(broker.brokerId);
+  if (worksSaturdayExternal && broker.externalShiftCount >= 2 && !isSaturday) {
+    return {
+      rule: "REGRA: Sábado externo + 2 externos máx",
+      reason: `Trabalha sábado externo - limite de 2 externos atingido (tem ${broker.externalShiftCount})`
+    };
+  }
+
+  // Evitar sexta para quem trabalha sábado externo
+  if (worksSaturdayExternal && demand.dayOfWeek === "friday" && broker.externalShiftCount >= 1) {
+    return {
+      rule: "REGRA: Evitar sexta com sábado externo",
+      reason: `Trabalha sábado externo e já tem ${broker.externalShiftCount} externo(s) - evitar consecutivo (sexta)`
+    };
+  }
+
+  // Sábado externo só para quem ainda não tem externo na semana
+  if (isSaturday && broker.externalShiftCount >= 1) {
+    return { rule: "REGRA: Sábado com externos", reason: `Já tem ${broker.externalShiftCount} externo(s), não pode ir para sábado` };
+  }
+
+  const absoluteCheck = checkAbsoluteRules(broker, demand, context, pass);
+  if (!absoluteCheck.allowed) {
+    return { rule: absoluteCheck.rule, reason: absoluteCheck.reason };
+  }
+
+  // REGRA 8 (dias consecutivos): relaxa só para quem tem menos de 2 externos
+  const rule8Check = checkTrulyInviolableRulesWithRelaxation(broker, demand, context, broker.externalShiftCount < 2);
+  if (!rule8Check.allowed) {
+    return { rule: rule8Check.rule || "REGRA 8", reason: rule8Check.reason };
+  }
+
+  // Proteção do Bessa em dias de semana: no máximo 2 do Bessa com externos por dia
+  if (!isSaturday && !isSunday && broker.internalLocation === "bessa") {
+    const bessaDailyExternalCount = context.dailyBessaExternalCount.get(demand.dateStr) || 0;
+    if (bessaDailyExternalCount >= 2) {
+      return { rule: "REGRA BESSA: Cobertura mínima", reason: `Já tem ${bessaDailyExternalCount} do Bessa com externos hoje (limite: 2)` };
+    }
+  }
+
+  // Regra do Bessa para sábados
+  if (isSaturday && broker.internalLocation === "bessa") {
+    const bessaExternalCount = context.saturdayBessaExternalCount.get(demand.dateStr) || 0;
+    if (bessaBrokersAvailableSaturday === 2) {
+      if (bessaExternalCount >= 1) {
+        return { rule: "REGRA BESSA: Limite sábado", reason: `Já tem ${bessaExternalCount} do Bessa no sábado (limite: 1 de 2)` };
+      }
+    } else if (bessaBrokersAvailableSaturday >= 3) {
+      if (bessaExternalCount === 0 && pass < 2) {
+        return { rule: "REGRA BESSA: Gradual", reason: `Aguardando pass 2+ para primeiro do Bessa` };
+      }
+      if (bessaExternalCount === 1 && pass < 3) {
+        return { rule: "REGRA BESSA: Gradual", reason: `Aguardando pass 3+ para segundo do Bessa` };
+      }
+      if (bessaExternalCount >= 2) {
+        return { rule: "REGRA BESSA: Limite", reason: `Limite de ${bessaExternalCount} do Bessa atingido` };
+      }
+    }
+  }
+
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════
+// EQUILÍBRIO FINAL DOS EXTERNOS
+// Depois de todas as etapas, ninguém pode ficar 2 ou mais plantões acima de um
+// colega que poderia assumir um deles — direto ou por troca em ponte (um terceiro
+// corretor recebe o plantão de quem tem mais e cede um dos seus a quem tem menos).
+// ═══════════════════════════════════════════════════════════
+function rebalanceExternalEquity(
+  context: AllocationContext,
+  demands: ExternalDemand[],
+  bessaBrokersAvailableSaturday: number
+): { demand: ExternalDemand; from: string; to: string; kind: "direta" | "ponte" }[] {
+  const keyOf = (locationId: string, dateStr: string, shift: string) => `${locationId}-${dateStr}-${shift}`;
+  const demandByKey = new Map(demands.map(d => [keyOf(d.locationId, d.dateStr, d.shift), d]));
+  const brokerById = new Map(context.brokerQueue.map(b => [b.brokerId, b]));
+  const reservedDemandKeys = new Set([...context.mandatoryReservations.values()].map(r => r.demandKey));
+  // Dias de semana saem primeiro; sábado e domingo só em último caso (têm rodízio próprio)
+  const moveCost = (d: ExternalDemand) => (d.dayOfWeek === "sunday" ? 2 : d.dayOfWeek === "saturday" ? 1 : 0);
+
+  const moves = equalizeLoad<ExternalDemand>({
+    brokerIds: context.brokerQueue.map(b => b.brokerId),
+    load: id => brokerById.get(id)?.externalShiftCount ?? 0,
+    slotsOf: id =>
+      context.assignments
+        .filter(a => a.broker_id === id)
+        .map(a => demandByKey.get(keyOf(a.location_id, a.assignment_date, a.shift_type)))
+        .filter((d): d is ExternalDemand => !!d && !reservedDemandKeys.has(keyOf(d.locationId, d.dateStr, d.shift)))
+        .sort((a, b) => moveCost(a) - moveCost(b) || a.date.getTime() - b.date.getTime()),
+    release: (demand, id) => { releaseExternal(demand, brokerById.get(id)!, context); },
+    take: (demand, id) => { registerExternal(demand, brokerById.get(id)!, context); },
+    canTake: (demand, id) => {
+      const broker = brokerById.get(id);
+      if (!broker) return false;
+      if (!broker.availableWeekdays.includes(demand.dayOfWeek)) return false;
+      return getCandidateBlock(broker, demand, context, 5, bessaBrokersAvailableSaturday) === null;
+    },
+    onMove: (demand, from, to) => {
+      untrackQueueAllocation(demand, brokerById.get(from)!, context);
+      trackQueueAllocation(demand, brokerById.get(to)!, context);
+    },
+  });
+
+  return moves.map(m => ({ demand: m.slot, from: m.from, to: m.to, kind: m.kind }));
+}
+
 function findBrokerForDemand(
   demand: ExternalDemand,
   context: AllocationContext,
@@ -1636,7 +1827,7 @@ function findBrokerForDemand(
   bessaBrokersAvailableSaturday: number = 0,
   collectBlockedBrokers: boolean = false,
   attemptSeed: number = 1
-): { broker: BrokerQueueItem | null; reason: string; blockedBrokers?: BlockedBrokerInfo[] } {
+): { broker: BrokerQueueItem | null; reason: string; blockedBrokers?: BlockedBrokerInfo[]; rankedEligibleIds?: string[] } {
   
   // ═══════════════════════════════════════════════════════════════════════════
   // REGRA SUPREMA: ÚNICO CORRETOR CONFIGURADO - SUPERA TODAS AS OUTRAS REGRAS!
@@ -1742,7 +1933,10 @@ function findBrokerForDemand(
       // PRIORIDADE 3: Posição na fila do local
       const posA = locationQueue.find(q => q.broker_id === a.brokerId)?.queue_position ?? 999;
       const posB = locationQueue.find(q => q.broker_id === b.brokerId)?.queue_position ?? 999;
-      return posA - posB;
+      if (posA !== posB) return posA - posB;
+
+      // PRIORIDADE 4: Rodízio semanal — nunca a ordem do cadastro
+      return equityTieRank(a.brokerId, context.weekSeed ?? 0) - equityTieRank(b.brokerId, context.weekSeed ?? 0);
     });
     
     sortedQueue = [...eligibleForThisLocation, ...notEligibleForThisLocation];
@@ -1793,41 +1987,43 @@ function findBrokerForDemand(
         return a.externalShiftCount - b.externalShiftCount;
       }
       
-      // Para NÃO-DOMINGOS: boost para quem precisa de compensação
-      // PRIORIDADE 0.5: Corretores com workedSaturdayLastWeek OU saturdayInternalWorkers
-      // que ainda precisam de mais externos recebem prioridade em dias de semana
-      if (!isSaturday && !isSunday) {
-        const aNeedsCompensation = (a.workedSaturdayLastWeek || context.saturdayInternalWorkers?.has(a.brokerId)) ? 1 : 0;
-        const bNeedsCompensation = (b.workedSaturdayLastWeek || context.saturdayInternalWorkers?.has(b.brokerId)) ? 1 : 0;
-        if (aNeedsCompensation !== bNeedsCompensation) {
-          const aNeedsMore = a.externalShiftCount < a.targetExternals;
-          const bNeedsMore = b.externalShiftCount < b.targetExternals;
-          if (aNeedsCompensation && aNeedsMore && !bNeedsCompensation) return -1;
-          if (bNeedsCompensation && bNeedsMore && !aNeedsCompensation) return 1;
-        }
-      }
-      
-      // PRIORIDADE 1: Quem tem MENOS externos (distribuição balanceada)
+      // PRIORIDADE 1: Quem tem MENOS externos na semana — sempre o primeiro critério.
+      // (Antes a compensação de sábado vinha na frente e deixava colegas com 0.)
       if (a.externalShiftCount !== b.externalShiftCount) {
         return a.externalShiftCount - b.externalShiftCount;
       }
-      
-      // PRIORIDADE 2: Escassez - quem tem MENOS locais configurados (preservar versáteis)
+
+      // PRIORIDADE 2: Compensação de sábado, apenas como desempate entre iguais
+      if (!isSaturday) {
+        const needsCompensation = (q: BrokerQueueItem) =>
+          (q.workedSaturdayLastWeek || context.saturdayInternalWorkers?.has(q.brokerId)) && q.externalShiftCount < q.targetExternals ? 1 : 0;
+        const compensationDiff = needsCompensation(b) - needsCompensation(a);
+        if (compensationDiff !== 0) return compensationDiff;
+      }
+
+      // PRIORIDADE 3: Escassez - quem tem MENOS locais configurados (preservar versáteis)
       if (a.externalLocationCount !== b.externalLocationCount) {
         return a.externalLocationCount - b.externalLocationCount;
       }
-      
-      // PRIORIDADE 3: Fila FIFO do local
+
+      // PRIORIDADE 4: Fila FIFO do local
       if (hasValidLocationQueue) {
         const posA = locationQueue!.find(q => q.broker_id === a.brokerId)?.queue_position ?? 999;
         const posB = locationQueue!.find(q => q.broker_id === b.brokerId)?.queue_position ?? 999;
         if (posA !== posB) return posA - posB;
       }
-      
-      // PRIORIDADE 4: Último externo mais antigo primeiro
+
+      // PRIORIDADE 5: Quem teve MENOS externos na semana anterior
+      const previousDiff = (a.previousWeekExternals || 0) - (b.previousWeekExternals || 0);
+      if (previousDiff !== 0) return previousDiff;
+
+      // PRIORIDADE 6: Último externo mais antigo primeiro
       const lastA = a.lastExternalDate?.getTime() || 0;
       const lastB = b.lastExternalDate?.getTime() || 0;
-      return lastA - lastB;
+      if (lastA !== lastB) return lastA - lastB;
+
+      // PRIORIDADE 7: Rodízio semanal — nunca a ordem do cadastro
+      return equityTieRank(a.brokerId, context.weekSeed ?? 0) - equityTieRank(b.brokerId, context.weekSeed ?? 0);
     });
     
     if (attemptSeed > 1) {
@@ -1878,6 +2074,8 @@ function findBrokerForDemand(
   }
   
   const blockedBrokers: BlockedBrokerInfo[] = [];
+  // Ordem real em que os candidatos são tentados (usada também pelo diagnóstico)
+  const rankedEligibleIds = sortedQueue.filter(b => demand.eligibleBrokerIds.includes(b.brokerId)).map(b => b.brokerId);
   
   // Verificar se há corretor RESERVADO para esta demanda específica
   const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
@@ -1891,7 +2089,7 @@ function findBrokerForDemand(
       const absoluteCheck = checkAbsoluteRules(broker, demand, context, pass);
       if (absoluteCheck.allowed) {
         console.log(`   🎯 RESERVA USADA: ${broker.brokerName} para ${demand.locationName}`);
-        return { broker, reason: `RESERVADO: ${reservation.reason}` };
+        return { broker, reason: `RESERVADO: ${reservation.reason}`, rankedEligibleIds };
       } else {
         console.error(`   ⚠️ RESERVA NÃO HONRADA: ${broker.brokerName} - ${absoluteCheck.reason}`);
       }
@@ -1923,185 +2121,20 @@ function findBrokerForDemand(
       continue;
     }
 
-    // Proteção de sábado interno (para sábados externos) — APENAS passes 1-3
-    // A partir do pass 4, permite sábado externo para garantir cobertura (externos acima de tudo)
-    if (isSaturday && context.saturdayInternalWorkers?.has(broker.brokerId) && pass <= 3) {
+    // Regras do candidato (mesma função usada pelo equilíbrio final)
+    const block = getCandidateBlock(broker, demand, context, pass, bessaBrokersAvailableSaturday);
+    if (block) {
       if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: "REGRA: Reservado Tambaú",
-          reason: `Reservado para Tambaú sábado interno (pass ${pass} <= 3)`
-        });
+        blockedBrokers.push({ brokerId: broker.brokerId, brokerName: broker.brokerName, rule: block.rule, reason: block.reason });
       }
       continue;
-    }
-    
-    // REMOVIDO: Bloqueio fantasma de domingo por pré-reserva de sábado interno
-    // O bloqueio real ocorre naturalmente via hasWeekendConflict após ETAPA 8.9
-
-    // ═══════════════════════════════════════════════════════════
-    // REGRA: CORRETORES COM SÁBADO EXTERNO = MÁXIMO 2 EXTERNOS NA SEMANA
-    // Sábado INTERNO não limita — quem pega sábado interno recebe
-    // mais externos durante a semana para compensar
-    // ═══════════════════════════════════════════════════════════
-    const worksSaturdayExternal = context.saturdayExternalWorkers?.has(broker.brokerId);
-    
-    if (worksSaturdayExternal && broker.externalShiftCount >= 2 && !isSaturday) {
-      if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: "REGRA: Sábado externo + 2 externos máx",
-          reason: `Trabalha sábado externo - limite de 2 externos atingido (tem ${broker.externalShiftCount})`
-        });
-      }
-      continue;
-    }
-    
-    // ═══════════════════════════════════════════════════════════
-    // PREFERÊNCIA: EVITAR SEXTA PARA QUEM TRABALHA SÁBADO EXTERNO
-    // Sábado INTERNO na sexta é OK — não é consecutivo externo
-    // ═══════════════════════════════════════════════════════════
-    if (worksSaturdayExternal && demand.dayOfWeek === "friday" && broker.externalShiftCount >= 1) {
-      if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: "REGRA: Evitar sexta com sábado externo",
-          reason: `Trabalha sábado externo e já tem ${broker.externalShiftCount} externo(s) - evitar consecutivo (sexta)`
-        });
-      }
-      continue;
-    }
-
-    // Proteção de sábado externo (já tem 1+ externo)
-    if (isSaturday && broker.externalShiftCount >= 1) {
-      if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: "REGRA: Sábado com externos",
-          reason: `Já tem ${broker.externalShiftCount} externo(s), não pode ir para sábado`
-        });
-      }
-      continue;
-    }
-
-    const absoluteCheck = checkAbsoluteRules(broker, demand, context, pass);
-    if (!absoluteCheck.allowed) {
-      if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: absoluteCheck.rule,
-          reason: absoluteCheck.reason
-        });
-      }
-      continue;
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // REGRA 8: Dias consecutivos — via helper relaxável
-    // Relaxa para corretores com <2 externos (equidade)
-    // Mantém bloqueio estrito para quem já tem 2+
-    // ═══════════════════════════════════════════════════════════
-    const allowRelaxRule8ForThisBroker = broker.externalShiftCount < 2;
-    const rule8Check = checkTrulyInviolableRulesWithRelaxation(broker, demand, context, allowRelaxRule8ForThisBroker);
-    if (!rule8Check.allowed) {
-      if (collectBlockedBrokers) {
-        blockedBrokers.push({
-          brokerId: broker.brokerId,
-          brokerName: broker.brokerName,
-          rule: rule8Check.rule || "REGRA 8",
-          reason: rule8Check.reason
-        });
-      }
-      continue;
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // NOVA REGRA: PROTEÇÃO DO BESSA EM DIAS DE SEMANA
-    // Com apenas 3 corretores no Bessa, no máximo 2 podem ter externos
-    // O terceiro DEVE permanecer no Bessa para garantir cobertura
-    // ═══════════════════════════════════════════════════════════
-    if (!isSaturday && !isSunday && broker.internalLocation === "bessa") {
-      const bessaDailyExternalCount = context.dailyBessaExternalCount.get(demand.dateStr) || 0;
-      
-      // REGRA: Máximo 2 do Bessa com externos por dia de semana
-      // Isso garante que pelo menos 1 corretor do Bessa fique disponível
-      if (bessaDailyExternalCount >= 2) {
-        if (collectBlockedBrokers) {
-          blockedBrokers.push({
-            brokerId: broker.brokerId,
-            brokerName: broker.brokerName,
-            rule: "REGRA BESSA: Cobertura mínima",
-            reason: `Já tem ${bessaDailyExternalCount} do Bessa com externos hoje (limite: 2)`
-          });
-        }
-        console.log(`   ⛔ BESSA PROTEÇÃO: ${broker.brokerName} bloqueado - já tem ${bessaDailyExternalCount} do Bessa com externos em ${demand.dateStr}`);
-        continue;
-      }
-    }
-
-    // REGRA DO BESSA PARA SÁBADOS
-    if (isSaturday && broker.internalLocation === "bessa") {
-      const bessaExternalCount = context.saturdayBessaExternalCount.get(demand.dateStr) || 0;
-      
-      if (bessaBrokersAvailableSaturday === 2) {
-        if (bessaExternalCount >= 1) {
-          if (collectBlockedBrokers) {
-            blockedBrokers.push({
-              brokerId: broker.brokerId,
-              brokerName: broker.brokerName,
-              rule: "REGRA BESSA: Limite sábado",
-              reason: `Já tem ${bessaExternalCount} do Bessa no sábado (limite: 1 de 2)`
-            });
-          }
-          continue;
-        }
-      } else if (bessaBrokersAvailableSaturday >= 3) {
-        if (bessaExternalCount === 0 && pass < 2) {
-          if (collectBlockedBrokers) {
-            blockedBrokers.push({
-              brokerId: broker.brokerId,
-              brokerName: broker.brokerName,
-              rule: "REGRA BESSA: Gradual",
-              reason: `Aguardando pass 2+ para primeiro do Bessa`
-            });
-          }
-          continue;
-        }
-        if (bessaExternalCount === 1 && pass < 3) {
-          if (collectBlockedBrokers) {
-            blockedBrokers.push({
-              brokerId: broker.brokerId,
-              brokerName: broker.brokerName,
-              rule: "REGRA BESSA: Gradual",
-              reason: `Aguardando pass 3+ para segundo do Bessa`
-            });
-          }
-          continue;
-        }
-        if (bessaExternalCount >= 2) {
-          if (collectBlockedBrokers) {
-            blockedBrokers.push({
-              brokerId: broker.brokerId,
-              brokerName: broker.brokerName,
-              rule: "REGRA BESSA: Limite",
-              reason: `Limite de ${bessaExternalCount} do Bessa atingido`
-            });
-          }
-          continue;
-        }
-      }
     }
 
     // Encontrou corretor válido
-    return { broker, reason: `Pass ${pass}`, blockedBrokers: collectBlockedBrokers ? blockedBrokers : undefined };
+    return { broker, reason: `Pass ${pass}`, blockedBrokers: collectBlockedBrokers ? blockedBrokers : undefined, rankedEligibleIds };
   }
 
-  return { broker: null, reason: "Nenhum corretor disponível", blockedBrokers: collectBlockedBrokers ? blockedBrokers : undefined };
+  return { broker: null, reason: "Nenhum corretor disponível", blockedBrokers: collectBlockedBrokers ? blockedBrokers : undefined, rankedEligibleIds };
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -3462,6 +3495,7 @@ async function generateWeeklyScheduleWithAccumulator(
     monthSundayCount: accumulator.monthSundayCount || {},
     monthSundayAtLocation: accumulator.monthSundayAtLocation || {},
     activeBrokerIdsSet,
+    weekSeed: weekNumber,
   };
 
   // Passes de alocação
@@ -3531,11 +3565,12 @@ async function generateWeeklyScheduleWithAccumulator(
           const brokerInQueue = context.brokerQueue.find(b => b.brokerId === eligibleBrokerId);
           if (!brokerInQueue) continue;
           
-          // Determinar posição na fila (baseado na ordenação que findBrokerForDemand usaria)
-          const eligibleInQueue = context.brokerQueue
+          // Posição na ordem REAL em que a alocação tentou os candidatos
+          const eligibleInQueue = result.rankedEligibleIds ?? context.brokerQueue
             .filter(b => demand.eligibleBrokerIds.includes(b.brokerId))
-            .sort((a, b) => a.externalShiftCount - b.externalShiftCount);
-          const sortPosition = eligibleInQueue.findIndex(b => b.brokerId === eligibleBrokerId) + 1;
+            .sort((a, b) => a.externalShiftCount - b.externalShiftCount)
+            .map(b => b.brokerId);
+          const sortPosition = eligibleInQueue.indexOf(eligibleBrokerId) + 1;
           
           let outcome: CompetitionTraceEntry["outcome"];
           let blockRule: string | undefined;
@@ -3588,12 +3623,6 @@ async function generateWeeklyScheduleWithAccumulator(
         if (demand.dayOfWeek === "saturday") {
           context.saturdayExternalWorkers.add(result.broker.brokerId);
           console.log(`   📌 ${result.broker.brokerName} marcado para sábado externo → limite 2 externos`);
-          
-          if (result.broker.internalLocation === "bessa") {
-            context.saturdayBessaExternalCount.set(demand.dateStr, 
-              (context.saturdayBessaExternalCount.get(demand.dateStr) || 0) + 1
-            );
-          }
         }
         
         switch (pass) {
@@ -3839,16 +3868,8 @@ async function generateWeeklyScheduleWithAccumulator(
           
           // ═══ EXECUTE SWAP ═══
           // Remove assignment from overloaded broker
-          const assignmentIdx = context.assignments.indexOf(assignment);
-          if (assignmentIdx === -1) continue;
-          
-          context.assignments.splice(assignmentIdx, 1);
-          overBroker.externalShiftCount--;
-          overBroker.externalCredit++;
-          
-          // Remove from dailyExternalAssignments
-          const daySet = context.dailyExternalAssignments.get(assignment.assignment_date);
-          if (daySet) daySet.delete(overBroker.brokerId);
+          if (!releaseExternal(demandForCheck, overBroker, context)) continue;
+          untrackQueueAllocation(demandForCheck, overBroker, context);
           
           // Allocate to underloaded broker
           allocateDemand(demandForCheck, underBroker, context);
@@ -4674,6 +4695,21 @@ async function generateWeeklyScheduleWithAccumulator(
       }
     }
   }
+
+  // ═══════════════════════════════════════════════════════════
+  // ETAPA 8.12: EQUILÍBRIO FINAL DOS EXTERNOS
+  // Roda depois de TODAS as etapas de externos (inclusive emergência) e antes dos
+  // internos de segunda a sexta: se alguém ficou 2 ou mais plantões acima de um
+  // colega que poderia assumir um deles, o plantão é transferido (direto ou em ponte).
+  // ═══════════════════════════════════════════════════════════
+  console.log("\n⚖️ ETAPA 8.12: EQUILÍBRIO FINAL DOS EXTERNOS...");
+  const equityMoves = rebalanceExternalEquity(context, possibleDemands, bessaBrokersAvailableSaturday);
+  for (const move of equityMoves) {
+    const fromName = context.brokerQueue.find(b => b.brokerId === move.from)?.brokerName || move.from;
+    const toName = context.brokerQueue.find(b => b.brokerId === move.to)?.brokerName || move.to;
+    console.log(`   ✅ ${move.demand.locationName} ${move.demand.dateStr} ${move.demand.shift}: ${fromName} → ${toName} (troca ${move.kind})`);
+  }
+  console.log(`   📊 Equilíbrio final: ${equityMoves.length} transferência(s)`);
 
   // ═══════════════════════════════════════════════════════════
   // ETAPA 8.10: ALOCAÇÃO DE PLANTÕES INTERNOS (SEGUNDA A SEXTA)
@@ -5635,3 +5671,7 @@ export async function generateWeeklySchedule(
   
   return generateWeeklyScheduleWithAccumulator(weekStart, weekEnd, accumulator, 1);
 }
+
+// Acesso para testes automatizados às regras internas de equilíbrio (não usar nas telas).
+export const __equityTesting = { rebalanceExternalEquity, registerExternal, checkAbsoluteRules };
+export type { AllocationContext as EquityTestContext, BrokerQueueItem as EquityTestBroker, ExternalDemand as EquityTestDemand };

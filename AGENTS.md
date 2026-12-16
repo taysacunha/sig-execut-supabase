@@ -67,3 +67,8 @@
 - Keep monthly balance forecasts in `escalaTrabalhoSaldosMensais`, separate from prepared/paid reports; available credits exclude active consumption, forecasts use current cargo rates and are not immutable closing snapshots. Accountant exports allow only non-monetary columns.
 - Derive manual hour entries and time-based write-offs from `calcularPonto` (entry/exit per shift only) via the shared `CamposPonto`/`QuantidadeBaixa`; never add a typed duration or an expected-time field there (expected vs. actual belongs only to Saturday attendance), and append the shift times to the justification with `juntarPonto` so the origin stays auditable.
 - Fix a wrong date, time, type or reason of an hour entry in place through the `escala_trabalho_editar_horas` RPC (shared `EditarLancamentoDialog`, prefilled by `lerPonto`); reversal is only for entries that should not exist. The validation trigger accepts the change only inside that RPC, never below the amount already written off, and presence-created entries are corrected by undoing the presence.
+
+## Broker schedule equity
+- Decide whether a broker may take an external shift only through `getCandidateBlock`, shared by allocation and the final balancing stage; rules checked elsewhere let the two disagree and recreate uneven weeks.
+- Keep `rebalanceExternalEquity` (pure algorithm in `scheduleEquity`) as the last external stage, after emergency allocation and before weekday internals; any later external stage must be followed by it so nobody ends two or more shifts above an eligible colleague.
+- Mutate external assignments only through `registerExternal`/`releaseExternal` (exact inverses); partial manual bookkeeping leaves Bessa, weekend and consecutive-day counters wrong.
