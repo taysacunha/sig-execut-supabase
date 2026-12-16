@@ -6,6 +6,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, getDaysInMonth, addDays } from "date-fns";
 import { getConcessivoInfo, suggestSecondPeriod } from "@/lib/feriasConcessivo";
+import { semParEspacado } from "@/lib/feriasMesesSeguidos";
 import { ptBR } from "date-fns/locale";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, Calendar, Star, Ban, Check, ChevronsUpDown, Users } from "lucide-react";
+import { Loader2, Calendar, Star, Ban, Check, ChevronsUpDown, Users, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -690,6 +691,16 @@ export function FormularioAnualDialog({
                 </CardContent>
               </Card>
             </div>
+
+            {modoPeriodoW !== "30" && semParEspacado(mesesOrdenados) && (
+              <Alert className="border-destructive/40 bg-destructive/5">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <AlertTitle>Meses seguidos</AlertTitle>
+                <AlertDescription className="text-sm">
+                  Os meses escolhidos são seguidos, então os dois períodos de 15 dias ficariam praticamente como 30 dias de férias. Via de regra isso não é permitido: inclua um mês mais distante. Se mantiver assim, a geração das férias vai pedir confirmação ou sugerir outra data.
+                </AlertDescription>
+              </Alert>
+            )}
 
             {/* Período preferido */}
             {filledPeriods.length > 1 && (

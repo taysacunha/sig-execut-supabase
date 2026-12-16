@@ -121,3 +121,10 @@
 ## PDF dos Grupos de Trabalho
 - [x] Adicionar seleção de um, vários ou todos os grupos e PDF em preto e branco com líderes, unidade e setor.
 - [x] Conferir seleção e downloads com dados simulados no computador/celular, três páginas de PDF renderizadas, 233 testes aprovados e 1,5h registrada em /dev.
+
+## Férias: meses seguidos e conflito no cadastro manual
+- [x] Gerador evita 2º período em mês seguido; se só restarem meses seguidos, manda para revisão com datas livres sugeridas e confirmação ao salvar.
+- [x] Aviso no formulário anual quando os meses escolhidos são seguidos.
+- [x] Cadastro/edição manual: conflito de setor mostra datas livres ou segue como exceção; meses seguidos pedem confirmação.
+- [x] 244 testes aprovados e telas conferidas com dados simulados.
+- [ ] Conferir com Rhanna autenticada no gerador e no cadastro — sessão externa indisponível para meus testes.

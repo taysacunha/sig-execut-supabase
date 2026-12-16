@@ -57,6 +57,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { diffFerias, type FeriasDiffResult } from "@/lib/feriasDiff";
 import { ConfirmarAlteracoesFeriasDialog } from "./ConfirmarAlteracoesFeriasDialog";
+import { SugestoesDatasFerias } from "./SugestoesDatasFerias";
+import { AvisoSalvarFeriasDialog } from "./AvisoSalvarFeriasDialog";
+import { sugestoesCadastro } from "@/lib/feriasSugestoesCadastro";
+import { mesesSeguidos, descricaoMesesSeguidos } from "@/lib/feriasMesesSeguidos";
+import { lerRegrasInicio } from "@/lib/feriasRegrasInicio";
+import { fetchFeriados, fetchRules } from "@/lib/vacationGenerator";
 
 // Aceita data vazia OU com ano entre 1990 e 2100 (evita erro de digitação tipo "0225")
 const isReasonableDate = (s: string | undefined | null) => {
@@ -120,6 +126,11 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   const isEditing = !!ferias;
   const [conflicts, setConflicts] = useState<ConflictInfo[]>([]);
   const [checkingConflicts, setCheckingConflicts] = useState(false);
+  // Ausências dos colegas que não podem coincidir, usadas para sugerir datas livres
+  const [ocupadosSetor, setOcupadosSetor] = useState<{ inicio: string; fim: string }[]>([]);
+  // Aviso ao salvar com conflito de setor ou com os dois períodos em meses seguidos
+  const [avisoSalvar, setAvisoSalvar] = useState<{ tipo: "conflito" } | { tipo: "seguidos"; data: FeriasFormData } | null>(null);
+  const corpoRef = useRef<HTMLDivElement>(null);
   const [comboboxOpen, setComboboxOpen] = useState(false);
   const [gozoDateError, setGozoDateError] = useState<string | null>(null);
   const [excecaoTipo, setExcecaoTipo] = useState<"vender" | "gozo_diferente" | null>(null);
@@ -959,6 +970,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     if (!data.colaborador_id) return;
     setCheckingConflicts(true);
     const foundConflicts: ConflictInfo[] = [];
+    const ocupados: { inicio: string; fim: string }[] = [];
     try {
       const selectedColab = colaboradores.find((c) => c.id === data.colaborador_id);
       if (!selectedColab) return;
@@ -1069,6 +1081,8 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
               ef,
               ef.gozo_flexivel ? gozoPeriodosMap[ef.id] : undefined,
             );
+
+            for (const ei of efIntervals) ocupados.push({ inicio: format(ei.start, "yyyy-MM-dd"), fim: format(ei.end, "yyyy-MM-dd") });
 
             // Check overlap between new and existing intervals
             let overlap = false;
@@ -1184,6 +1198,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         }
       }
 
+      setOcupadosSetor(ocupados);
       setConflicts(foundConflicts);
     } catch (error) {
       console.error("Error checking conflicts:", error);
@@ -1227,6 +1242,41 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ferias?.id, JSON.stringify(watchedFields), JSON.stringify(excPeriodos)]);
+
+  const { data: regrasFerias } = useQuery({ queryKey: ["ferias-regras-cadastro"], queryFn: fetchRules, enabled: open });
+  const { data: feriadosFerias } = useQuery({ queryKey: ["ferias-feriados-cadastro"], queryFn: fetchFeriados, enabled: open });
+
+  // Os dois períodos de 15 dias no mesmo mês ou em meses seguidos: na prática, 30 dias.
+  const periodosSeguidos = !periodoUnico && !q2Cancelado && mesesSeguidos(q1Inicio, q2Inicio);
+  // Sugestões só no cadastro simples; com gozo distribuído, as datas de ausência são outras.
+  const sugestoesDatas = useMemo(() => {
+    if (excecaoTipo || !q1Inicio || !q1Fim || (conflicts.length === 0 && !periodosSeguidos)) return [];
+    return sugestoesCadastro({
+      q1: { inicio: q1Inicio, fim: q1Fim },
+      q2: q2Inicio && q2Fim && !q2Cancelado ? { inicio: q2Inicio, fim: q2Fim } : null,
+      ocupados: ocupadosSetor,
+      admissao: selectedColab?.data_admissao,
+      regras: lerRegrasInicio(regrasFerias),
+      feriados: feriadosFerias || [],
+      bloqueado1: !!ferias?.enviado_contador_q1 || q1JaGozada,
+      bloqueado2: !!ferias?.enviado_contador_q2,
+      periodoUnico,
+    });
+  }, [excecaoTipo, q1Inicio, q1Fim, q2Inicio, q2Fim, q2Cancelado, conflicts.length, periodosSeguidos, ocupadosSetor, selectedColab?.data_admissao, regrasFerias, feriadosFerias, ferias?.enviado_contador_q1, ferias?.enviado_contador_q2, q1JaGozada, periodoUnico]);
+
+  const aplicarSugestao = (periodo: 1 | 2, inicio: string) => {
+    form.setValue(periodo === 1 ? "quinzena1_inicio" : "quinzena2_inicio", inicio, { shouldDirty: true, shouldValidate: true });
+    setAvisoSalvar(null);
+    toast.success(`${periodo}º período alterado para a data sugerida. Conflitos conferidos novamente.`);
+  };
+
+  const registrarExcecaoConflito = () => {
+    form.setValue("is_excecao", true, { shouldDirty: true });
+    if (!form.getValues("excecao_motivo")) form.setValue("excecao_motivo", "conflito_setor", { shouldDirty: true });
+    setAvisoSalvar(null);
+    corpoRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    toast.info("Marcado como exceção por conflito de setor. Preencha a justificativa no topo e salve novamente.", { duration: 7000 });
+  };
 
   // Fetch all ferias for selected collaborator to calculate period balances
   const { data: colabAllFerias = [] } = useQuery({
@@ -1725,6 +1775,11 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       return;
     }
     const validation = validateVacation(data);
+    if (validation.requiresException && !data.is_excecao && validation.exceptionReason === "conflito_setor") {
+      // Conflito com colega: mostra o conflito, as datas livres e a opção de seguir como exceção.
+      setAvisoSalvar({ tipo: "conflito" });
+      return;
+    }
     if (validation.requiresException && !data.is_excecao) {
       const motivoLabel: Record<string, string> = {
         mes_bloqueado: "Férias em janeiro ou dezembro",
@@ -1770,6 +1825,16 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         }
       }
     }
+    // Períodos em meses seguidos: pede confirmação quando as datas são novas ou foram alteradas.
+    const datasAlteradas = !ferias || data.quinzena1_inicio !== ferias.quinzena1_inicio || data.quinzena2_inicio !== (ferias.quinzena2_inicio || "");
+    if (!q2Cancelado && datasAlteradas && mesesSeguidos(data.quinzena1_inicio, data.quinzena2_inicio)) {
+      setAvisoSalvar({ tipo: "seguidos", data });
+      return;
+    }
+    concluirSalvar(data);
+  };
+
+  const concluirSalvar = (data: FeriasFormData) => {
     // Em edição: exigir confirmação explícita mostrando "antes → depois".
     if (isEditing && ferias) {
       const { payload } = buildPayloadCore(data);
@@ -1884,7 +1949,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col min-h-0 flex-1">
-            <div className="space-y-6 overflow-y-auto min-h-0 flex-1 pr-1">
+            <div ref={corpoRef} className="space-y-6 overflow-y-auto min-h-0 flex-1 pr-1">
 
             {/* SEÇÃO 1: Tipo de Cadastro */}
             <div className="space-y-3">
@@ -2384,11 +2449,28 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 text-sm">Marque como "Exceção" no topo se deseja prosseguir.</p>
+                    <p className="mt-2 text-sm">
+                      {isExcecao ? "Cadastro marcado como exceção: preencha motivo e justificativa no topo para prosseguir." : "Escolha uma das datas livres abaixo ou registre como exceção para prosseguir."}
+                    </p>
+                    {!isExcecao && (
+                      <Button type="button" size="sm" variant="outline" className="mt-2 bg-background text-foreground" onClick={registrarExcecaoConflito}>
+                        Manter as datas e registrar como exceção
+                      </Button>
+                    )}
                   </AlertDescription>
                 </Alert>
               </>
             )}
+            {periodosSeguidos && q1Inicio && q2Inicio && (
+              <Alert className="border-destructive/40 bg-destructive/5">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <AlertTitle>Períodos em meses seguidos</AlertTitle>
+                <AlertDescription className="text-sm">
+                  {descricaoMesesSeguidos(q1Inicio, q2Inicio)}: na prática, 30 dias de férias, o que via de regra não é permitido. Escolha uma data com intervalo entre os períodos ou confirme ao salvar.
+                </AlertDescription>
+              </Alert>
+            )}
+            <SugestoesDatasFerias grupos={sugestoesDatas} onAplicar={aplicarSugestao} />
             </div>
 
             <div className="shrink-0 flex justify-end gap-3 pt-4 mt-4 border-t bg-background">
@@ -2496,6 +2578,35 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         </div>
       </DialogContent>
     </Dialog>
+
+    <AvisoSalvarFeriasDialog
+      open={avisoSalvar?.tipo === "conflito"}
+      onOpenChange={(o) => { if (!o) setAvisoSalvar(null); }}
+      titulo="Férias em conflito com colega"
+      descricao="As datas coincidem com as férias de quem não pode se ausentar ao mesmo tempo. Troque para uma data livre ou siga registrando como exceção, com justificativa."
+      textoContinuar="Manter e registrar como exceção"
+      onContinuar={registrarExcecaoConflito}
+    >
+      <ul className="list-disc space-y-1 pl-5">
+        {conflicts.map((c, i) => <li key={i}><strong>{c.colaborador_nome}</strong> ({c.tipo}): {c.periodo}</li>)}
+      </ul>
+      <SugestoesDatasFerias grupos={sugestoesDatas} onAplicar={aplicarSugestao} />
+    </AvisoSalvarFeriasDialog>
+
+    <AvisoSalvarFeriasDialog
+      open={avisoSalvar?.tipo === "seguidos"}
+      onOpenChange={(o) => { if (!o) setAvisoSalvar(null); }}
+      titulo="Períodos em meses seguidos"
+      descricao={`${q1Inicio && q2Inicio ? descricaoMesesSeguidos(q1Inicio, q2Inicio) : "Os dois períodos estão em meses seguidos"}: na prática, 30 dias de férias. Via de regra isso não é permitido. Deseja salvar assim mesmo?`}
+      textoContinuar="Salvar mesmo assim"
+      onContinuar={() => {
+        const pendente = avisoSalvar?.tipo === "seguidos" ? avisoSalvar.data : null;
+        setAvisoSalvar(null);
+        if (pendente) concluirSalvar(pendente);
+      }}
+    >
+      <SugestoesDatasFerias grupos={sugestoesDatas.filter((g) => g.motivo === "meses_seguidos")} onAplicar={aplicarSugestao} />
+    </AvisoSalvarFeriasDialog>
 
     <ConfirmarAlteracoesFeriasDialog
       open={confirmOpen}

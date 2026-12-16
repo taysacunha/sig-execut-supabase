@@ -58,6 +58,7 @@
 ## Vacation generator
 - Every start date the generator proposes, adjusts or suggests goes through `feriasRegrasInicio` (settings + registered holidays); manual edits in the preview are allowed but flagged and saved as exceptions, so configured start rules are never bypassed silently.
 - Saving a preview goes through `resumoSalvamento` and a confirmation whenever a form would stay pending or a vacation would be saved as an exception; unselected conflicts must never be dropped silently.
+- Detect too-close periods only through `feriasMesesSeguidos` and build date suggestions only through `janelasLivres` (preview) / `sugestoesCadastro` (manual dialog); a second copy of either rule lets the generator and the manual form disagree on what needs confirmation.
 - The sale period comes from the annual form (`quinzena_venda`, default second period) and is persisted with matching per-period day columns; never hard-code the period in the generator.
 
 

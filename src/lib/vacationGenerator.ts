@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { addDays, parseISO, format } from "date-fns";
 import { getConcessivoInfo, suggestSecondPeriod, periodsOverlap } from "@/lib/feriasConcessivo";
+import { mesesSeguidos, descricaoMesesSeguidos } from "@/lib/feriasMesesSeguidos";
 import { iniciosDoMes, lerRegrasInicio, motivoInicioBloqueado, proximoInicioPermitido, type FeriadoRef, type RegrasInicio } from "@/lib/feriasRegrasInicio";
 
 export interface FormularioAnual {
@@ -70,7 +71,7 @@ export interface GeneratedVacation {
 }
 
 export interface ConflictInfo {
-  tipo: "setor" | "familiar" | "substituto" | "mes_bloqueado";
+  tipo: "setor" | "familiar" | "substituto" | "mes_bloqueado" | "meses_seguidos";
   descricao: string;
   colaborador_nome?: string;
   colaborador_id?: string;
@@ -120,6 +121,12 @@ export interface GenerationResult {
   context?: GenerationContext;
 }
 
+/** Alerta quando os dois períodos de 15 dias ficam no mesmo mês ou em meses seguidos. */
+export function alertaMesesSeguidos(v: Pick<GeneratedVacation, "quinzena1_inicio" | "quinzena2_inicio" | "periodo_unico">): ConflictInfo[] {
+  if (v.periodo_unico || !mesesSeguidos(v.quinzena1_inicio, v.quinzena2_inicio)) return [];
+  return [{ tipo: "meses_seguidos", descricao: descricaoMesesSeguidos(v.quinzena1_inicio, v.quinzena2_inicio) }];
+}
+
 const tagPeriodo = (list: ConflictInfo[], periodo: 1 | 2): ConflictInfo[] => list.map((c) => ({ ...c, periodo }));
 
 /**
@@ -141,7 +148,7 @@ export function recheckVacationConflicts(
     ? checkWindowConflicts({ start: vac.quinzena2_inicio, end: vac.quinzena2_fim }, setorId, subs, vac.colaborador_id, outros, ctx.existingVacations, ctx.forms, ctx.sectorToColabs)
     : [];
   const manter = vac.conflicts.filter((c) => c.tipo === "familiar" || c.tipo === "mes_bloqueado");
-  return [...tagPeriodo(q1, 1), ...tagPeriodo(q2, 2), ...manter];
+  return [...tagPeriodo(q1, 1), ...tagPeriodo(q2, 2), ...alertaMesesSeguidos(vac), ...manter];
 }
 
 interface CandidateWindow {
@@ -482,9 +489,11 @@ export async function generateVacations(
       let q2Conflicts: ConflictInfo[] = [];
       if (!modo30) {
         const q1i = { inicio: bestQ1.start, fim: bestQ1.end };
-        const tryWindows = (ws: CandidateWindow[]) => {
+        // Via de regra o 2º período não fica em mês seguido ao do 1º; só entra com permitirSeguidos.
+        const tryWindows = (ws: CandidateWindow[], permitirSeguidos = false) => {
           for (const w of ws) {
             if (periodsOverlap({ inicio: w.start, fim: w.end }, q1i)) continue;
+            if (!permitirSeguidos && mesesSeguidos(q1i.inicio, w.start)) continue;
             const c = checkWindowConflicts(w, setorId, subSectors, form.colaborador_id, allocatedVacations, existingVacations, forms, sectorToColabs);
             if (c.length === 0) { bestQ2 = w; q2Conflicts = []; return true; }
             if (!bestQ2 || c.length < q2Conflicts.length) { bestQ2 = w; q2Conflicts = c; }
@@ -494,13 +503,18 @@ export async function generateVacations(
         let ok = false;
         const outrasDatas = datasFixas.slice(1);
         if (outrasDatas.length) {
-          tryWindows(outrasDatas.map((d) => generateWindowFromDate(d)));
+          tryWindows(outrasDatas.map((d) => generateWindowFromDate(d)), true);
           ok = !!bestQ2; // data informada é mantida mesmo com conflito
         }
         // Testa todos os outros meses informados, na ordem do formulário (preferido primeiro)
         for (const m of getOrderedMonths(form).filter(m => m !== chosenMonth)) {
           if (ok) break;
           ok = tryWindows(janelasDoMes(m));
+        }
+        // Só restam meses seguidos entre os pedidos: usa o mês pedido e a prévia alerta para confirmar ou trocar.
+        for (const m of getOrderedMonths(form).filter(m => m !== chosenMonth)) {
+          if (ok) break;
+          ok = tryWindows(janelasDoMes(m), true);
         }
         if (!ok) {
           const info = form.colaborador.data_admissao ? getConcessivoInfo(form.colaborador.data_admissao, bestQ1.start) : null;
@@ -513,12 +527,12 @@ export async function generateVacations(
             ...existingVacations.filter(v => v.colaborador_id !== form.colaborador_id && v.colaborador?.setor_titular_id === setorId)
               .flatMap(v => [{ inicio: v.quinzena1_inicio, fim: v.quinzena1_fim }, ...(v.quinzena2_inicio ? [{ inicio: v.quinzena2_inicio, fim: v.quinzena2_fim }] : [])]),
           ];
-          const sug = suggestSecondPeriod({ q1: q1i, limiteInicio, limiteFim, ocupados, seed: form.colaborador_id, inicioPermitido });
+          const sug = suggestSecondPeriod({ q1: q1i, limiteInicio, limiteFim, ocupados, seed: form.colaborador_id, inicioPermitido: (d) => inicioPermitido(d) && !mesesSeguidos(q1i.inicio, d) });
           if (sug) ok = tryWindows([{ start: sug.inicio, end: sug.fim }]);
         }
         if (!bestQ2) {
           // Fallback: qualquer janela sem sobreposição no ano (com conflitos, vai para "Com conflitos")
-          for (let m = 2; m <= 11 && !bestQ2; m++) tryWindows(generateCandidateWindows(ano, m, regrasInicio, feriados));
+          for (let m = 2; m <= 11 && !bestQ2; m++) tryWindows(generateCandidateWindows(ano, m, regrasInicio, feriados), true);
         }
         if (!bestQ2) continue;
       }
@@ -559,6 +573,9 @@ export async function generateVacations(
       }
 
       const hasSectorConflict = allConflicts.some(c => c.tipo === "setor" || c.tipo === "substituto");
+      const seguidos = alertaMesesSeguidos({ quinzena1_inicio: bestQ1.start, quinzena2_inicio: q2Final ? q2Final.start : "", periodo_unico: modo30 });
+      allConflicts.push(...seguidos);
+      const precisaRevisao = hasSectorConflict || seguidos.length > 0;
 
       const vacation: GeneratedVacation = {
         colaborador_id: form.colaborador_id,
@@ -585,13 +602,14 @@ export async function generateVacations(
       if (usados.length) vacation.ajustes_inicio = usados;
 
       // Sem datas exatas: se houver conflito, tenta os outros meses antes de aceitar
-      if (hasSectorConflict && !datasFixas.length) {
-        const n = allConflicts.filter(c => c.tipo === "setor" || c.tipo === "substituto").length;
+      // Conflito de setor pesa mais que meses seguidos na escolha da melhor combinação.
+      if (precisaRevisao && !datasFixas.length) {
+        const n = allConflicts.filter(c => c.tipo === "setor" || c.tipo === "substituto").length * 100 + seguidos.length;
         if (!fallback || n < fallback.n) fallback = { vacation, n };
         continue;
       }
 
-      if (!hasSectorConflict) {
+      if (!precisaRevisao) {
         result.success.push(vacation);
       } else {
         result.conflicts.push(vacation);

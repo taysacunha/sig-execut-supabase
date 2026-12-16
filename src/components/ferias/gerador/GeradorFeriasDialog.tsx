@@ -76,7 +76,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
       setGenerationResult(result);
       const successIds = new Set(result.success.map(v => v.colaborador_id));
       setSelectedVacations(successIds);
-      toast.success(`Geração concluída: ${result.success.length} sem conflitos, ${result.conflicts.length} com conflitos`);
+      toast.success(`Geração concluída: ${result.success.length} sem conflitos, ${result.conflicts.length} para revisar (conflitos ou meses seguidos)`);
     } catch (err: any) {
       toast.error(err.message || "Erro ao gerar férias");
     } finally {
@@ -290,7 +290,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
                       <Alert className="mb-4">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Férias com conflitos</AlertTitle>
-                        <AlertDescription>A coluna Conflitos mostra em qual período ocorre o choque e com quem. Altere a data de início do período em vermelho aqui mesmo (o fim é calculado em 15 dias, ou 30 se marcar "30 dias"); os conflitos são recalculados na hora. Abaixo de cada colaborador aparecem sugestões de datas livres nos dois sentidos (manter um e mover o outro); clique em uma data para aplicar. Os colaboradores desta aba começam desmarcados: se não forem marcados, as férias deles não são criadas e o formulário continua pendente. Se salvar com conflito, a férias será marcada como exceção.</AlertDescription>
+                        <AlertDescription>Também ficam aqui os colaboradores com os dois períodos em meses seguidos (na prática, 30 dias): escolha uma das datas sugeridas ou marque para salvar como exceção. A coluna Conflitos mostra em qual período ocorre o choque e com quem. Altere a data de início do período em vermelho aqui mesmo (o fim é calculado em 15 dias, ou 30 se marcar "30 dias"); os conflitos são recalculados na hora. Abaixo de cada colaborador aparecem sugestões de datas livres nos dois sentidos (manter um e mover o outro); clique em uma data para aplicar. Os colaboradores desta aba começam desmarcados: se não forem marcados, as férias deles não são criadas e o formulário continua pendente. Se salvar com conflito, a férias será marcada como exceção.</AlertDescription>
                       </Alert>
                       <PreviewFeriasTable vacations={generationResult.conflicts} selectedIds={selectedVacations} onToggleSelection={toggleVacationSelection} onSelectAll={() => selectAll(generationResult.conflicts)} onDeselectAll={() => deselectAll(generationResult.conflicts)} showConflicts onChangeDate={handleChangeDate} onTogglePeriodoUnico={handleTogglePeriodoUnico} onChangeVenda={handleChangeVenda} suggestions={suggestions} onApplySuggestion={handleApplySuggestion} />
                     </>
@@ -359,7 +359,7 @@ export function GeradorFeriasDialog({ open, onOpenChange, anoReferencia, onSucce
                 )}
                 {!!confirmacao?.excecoes.length && (
                   <div>
-                    <p className="font-medium text-foreground">Serão salvas como exceção (com conflito ou data fora da regra):</p>
+                    <p className="font-medium text-foreground">Serão salvas como exceção (com conflito, meses seguidos ou data fora da regra):</p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-5">
                       {confirmacao.excecoes.map((v) => <li key={v.colaborador_id}>{v.colaborador_nome}</li>)}
                     </ul>

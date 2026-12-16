@@ -49,8 +49,16 @@ describe("sugestões para resolver conflito de férias", () => {
 
   it("colega de outro setor não bloqueia a sugestão", () => {
     const outro = vac("outro", "2027-04-16", "2027-04-30", "2027-09-01", "2027-09-15");
-    const ops = sugerirJanelas({ vacation: amally, periodo: 2, todos: [maria, amally, outro], ctx: ctx(), ano: 2027, limite: 1 });
+    // 1º período em fevereiro: abril não é mês seguido e continua disponível
+    const amallyFev = vac("amally", "2027-02-01", "2027-02-15", "2027-04-05", "2027-04-19");
+    const ops = sugerirJanelas({ vacation: amallyFev, periodo: 2, todos: [maria, amallyFev, outro], ctx: ctx(), ano: 2027, limite: 1 });
     expect(ops[0].inicio).toBe("2027-04-16");
+  });
+
+  it("não sugere data em mês seguido ao outro período do colaborador", () => {
+    const ops = sugerirJanelas({ vacation: amally, periodo: 2, todos: [maria, amally], ctx: ctx(), ano: 2027 });
+    expect(ops.length).toBeGreaterThan(0);
+    for (const o of ops) expect(["02", "03", "04"]).not.toContain(o.inicio.slice(5, 7));
   });
 
   it("colega com férias já cadastradas não recebe sugestão de mudança", () => {

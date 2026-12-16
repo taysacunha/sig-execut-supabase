@@ -30,7 +30,9 @@ export function resumoSalvamento(result: GenerationResult, selecionados: Set<str
         colaborador_nome: v.colaborador_nome,
         setor_nome: v.setor_nome,
         comConflito,
-        motivo: comConflito ? "conflito não resolvido e não marcado para salvar" : "não marcado para salvar",
+        motivo: !comConflito ? "não marcado para salvar"
+          : v.conflicts.every((c) => c.tipo === "meses_seguidos") ? "períodos em meses seguidos, sem confirmação nem troca de data"
+          : "conflito não resolvido e não marcado para salvar",
       };
     }),
     // Quem já tem férias completas não fica pendente; os demais não processados ficam.

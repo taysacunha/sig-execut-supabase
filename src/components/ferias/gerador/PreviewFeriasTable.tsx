@@ -244,6 +244,9 @@ export function PreviewFeriasTable({
                                 )}
                               </div>
                             ))}
+                            {vacation.conflicts.filter((c) => c.tipo === "meses_seguidos").map((c, i) => (
+                              <div key={`ms-${i}`} className="text-xs font-medium leading-snug text-destructive">{c.descricao}: na prática, 30 dias. Troque a data ou marque para salvar como exceção.</div>
+                            ))}
                           </div>
                           <div className="flex flex-wrap gap-1">
                             {vacation.conflicts.map((conflict, idx) => (
@@ -253,7 +256,8 @@ export function PreviewFeriasTable({
                                     {conflict.tipo === "setor" && <Users className="h-3 w-3 mr-1" />}
                                     {conflict.tipo === "familiar" && <Heart className="h-3 w-3 mr-1" />}
                                     {conflict.tipo === "mes_bloqueado" && <AlertTriangle className="h-3 w-3 mr-1" />}
-                                    {conflict.tipo}
+                                    {conflict.tipo === "meses_seguidos" && <AlertTriangle className="h-3 w-3 mr-1" />}
+                                    {conflict.tipo === "meses_seguidos" ? "meses seguidos" : conflict.tipo === "mes_bloqueado" ? "mês bloqueado" : conflict.tipo}
                                   </Badge>
                                 </TooltipTrigger>
                                 <TooltipContent><p>{conflict.descricao}</p></TooltipContent>
@@ -277,9 +281,9 @@ export function PreviewFeriasTable({
                               Sugestões para resolver (respeitam setor, substitutos, período concessivo, ordem dos períodos e meses permitidos)
                             </div>
                             {sugs.map((s) => (
-                              <div key={`${s.periodo}-${s.outroId}-${s.outroPeriodo ?? ""}`} className="space-y-1">
+                              <div key={`${s.mesesSeguidos ? "ms-" : ""}${s.periodo}-${s.outroId}-${s.outroPeriodo ?? ""}`} className="space-y-1">
                                 <div className="text-xs text-muted-foreground">
-                                  {s.periodo}º período de {vacation.colaborador_nome} × {s.outroPeriodo ? `${s.outroPeriodo}º período de ` : ""}{s.outroNome}
+                                  {s.mesesSeguidos ? `Períodos de ${vacation.colaborador_nome} em meses seguidos: datas livres com intervalo entre os períodos` : <>{s.periodo}º período de {vacation.colaborador_nome} × {s.outroPeriodo ? `${s.outroPeriodo}º período de ` : ""}{s.outroNome}</>}
                                 </div>
                                 <div className="grid gap-2 md:grid-cols-2">
                                   <BlocoSugestao s={s.moverOutro} onApply={onApplySuggestion} />
