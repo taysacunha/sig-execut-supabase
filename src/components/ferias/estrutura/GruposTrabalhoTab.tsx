@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Eye, Pencil, Plus, Power, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Eye, Pencil, Plus, Power, ChevronLeft, ChevronRight, RefreshCw, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { useTableControls } from "@/hooks/useTableControls";
 import { useEscalaTrabalhoGrupos, useSalvarGrupoModelo } from "@/hooks/ferias/useEscalaTrabalhoGrupos";
 import type { GrupoModelo } from "@/lib/escalaTrabalhoGrupos";
 import GrupoTrabalhoDialog from "./GrupoTrabalhoDialog";
+import GruposTrabalhoPdfDialog from "./GruposTrabalhoPdfDialog";
 
 export default function GruposTrabalhoTab() {
   const { data, isLoading, error, refetch } = useEscalaTrabalhoGrupos();
@@ -20,6 +21,7 @@ export default function GruposTrabalhoTab() {
   const editar = canEdit("ferias");
   const salvar = useSalvarGrupoModelo();
   const [open, setOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [grupo, setGrupo] = useState<GrupoModelo | null>(null);
   const [leitura, setLeitura] = useState(false);
   const [situacao, setSituacao] = useState("ativos");
@@ -49,7 +51,7 @@ export default function GruposTrabalhoTab() {
 
   function abrir(g: GrupoModelo | null, consulta: boolean) { setGrupo(g); setLeitura(consulta); setOpen(true); }
   return <section className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Grupos de Trabalho</h2>{editar && <Button onClick={() => abrir(null, false)} disabled={isLoading || !!error}><Plus className="h-4 w-4 mr-2" />Novo Grupo de Trabalho</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Grupos de Trabalho</h2><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setPdfOpen(true)} disabled={isLoading || !!error || !data?.grupos.length}><FileDown className="h-4 w-4 mr-2" />Gerar PDF</Button>{editar && <Button onClick={() => abrir(null, false)} disabled={isLoading || !!error}><Plus className="h-4 w-4 mr-2" />Novo Grupo de Trabalho</Button>}</div></div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Input aria-label="Buscar grupos e integrantes" placeholder="Buscar grupo, líder ou integrante..." value={tabela.searchTerm} onChange={e => tabela.setSearchTerm(e.target.value)} />
       <MultiSelect options={(data?.unidades ?? []).map(u => ({ value: u.id, label: u.nome }))} selected={unidades} onChange={ids => { setUnidades(ids); tabela.setCurrentPage(1); }} searchable placeholder="Todas as unidades" />
@@ -68,6 +70,7 @@ export default function GruposTrabalhoTab() {
     </Table></div>}
     <div className="flex flex-wrap justify-between items-center gap-3 text-sm"><span className="text-muted-foreground">{tabela.filteredData.length} grupo(s)</span><div className="flex items-center gap-2"><Select value={String(tabela.itemsPerPage)} onValueChange={v => tabela.setItemsPerPage(Number(v))}><SelectTrigger aria-label="Grupos por página" className="w-24"><SelectValue /></SelectTrigger><SelectContent>{[25, 50, 100].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent></Select><Button variant="outline" size="icon" aria-label="Página anterior" disabled={pagina <= 1} onClick={() => tabela.setCurrentPage(pagina - 1)}><ChevronLeft className="h-4 w-4" /></Button><span>{pagina} / {Math.max(1, tabela.totalPages)}</span><Button variant="outline" size="icon" aria-label="Próxima página" disabled={pagina >= tabela.totalPages} onClick={() => tabela.setCurrentPage(pagina + 1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
     <GrupoTrabalhoDialog open={open} onOpenChange={setOpen} grupo={grupo} leitura={leitura || !editar} />
+    {data && <GruposTrabalhoPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} dados={data} />}
     <AlertDialog open={!!alterar} onOpenChange={value => { if (!value && !salvar.isPending) setAlterar(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{alterar?.ativo ? "Desativar" : "Reativar"} grupo?</AlertDialogTitle><AlertDialogDescription>{alterar?.nome}. {alterar?.ativo ? "O grupo deixará de estar disponível para novas alocações. Integrantes e escalas já registradas serão preservados. Você poderá reativá-lo depois." : "O grupo voltará a estar disponível para novas alocações."}</AlertDialogDescription></AlertDialogHeader>{erroAcao && <p role="alert" className="text-destructive text-sm">{erroAcao}</p>}<AlertDialogFooter><AlertDialogCancel disabled={salvar.isPending}>Cancelar</AlertDialogCancel><Button disabled={salvar.isPending || !!erroAcao} onClick={confirmarSituacao}>{salvar.isPending ? "Salvando..." : "Confirmar"}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </section>;
 }

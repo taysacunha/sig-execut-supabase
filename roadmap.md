@@ -117,3 +117,7 @@
 - [x] Escala de plantões: equilíbrio dos externos (menos plantões primeiro, limite de 2 nos passes normais, desempate rotativo e equilíbrio final com troca direta/em ponte); 230 testes e simulação sobre as 11 semanas salvas desde 05/10 aprovados.
 - [ ] Gerar uma semana nova pela tela para conferir a distribuição — a geração precisa de usuário conectado, indisponível no Supabase externo.
 - [ ] Vincular Luis Antônio a locais externos em Locais > Corretores, se ele deve receber plantão externo — decisão de cadastro da Taysa/gestão.
+
+## PDF dos Grupos de Trabalho
+- [x] Adicionar seleção de um, vários ou todos os grupos e PDF em preto e branco com líderes, unidade e setor.
+- [x] Conferir seleção e downloads com dados simulados no computador/celular, três páginas de PDF renderizadas, 233 testes aprovados e 1,5h registrada em /dev.
