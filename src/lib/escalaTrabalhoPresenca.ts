@@ -41,3 +41,21 @@ export const juntarPonto = (justificativa: string, detalhe: string) => {
   const base = justificativa.split("\n").filter(l => !l.startsWith(MARCA_PONTO)).join("\n").trim();
   return detalhe ? `${base}\n${MARCA_PONTO}${detalhe}` : base;
 };
+
+/**
+ * Lê de volta os horários gravados na justificativa, para a edição abrir com o que foi informado.
+ * Registros antigos ou em outro formato devolvem `ponto: null` e o texto intacto.
+ */
+export function lerPonto(justificativa: string): { texto: string; ponto: PontoDia | null } {
+  const linhas = (justificativa ?? "").split("\n");
+  const marcada = linhas.find(l => l.startsWith(MARCA_PONTO));
+  if (!marcada) return { texto: justificativa ?? "", ponto: null };
+  const ponto: PontoDia = { manha: { ativo: false, entrada: "", saida: "" }, tarde: { ativo: false, entrada: "", saida: "" } };
+  for (const trecho of marcada.slice(MARCA_PONTO.length).split(" • ")) {
+    const m = /^(Manhã|Tarde): (\d{2}:\d{2})–(\d{2}:\d{2})$/.exec(trecho.trim());
+    if (!m) return { texto: justificativa, ponto: null };
+    ponto[m[1] === "Manhã" ? "manha" : "tarde"] = { ativo: true, entrada: m[2], saida: m[3] };
+  }
+  if (calcularPonto(ponto) === null) return { texto: justificativa, ponto: null };
+  return { texto: linhas.filter(l => !l.startsWith(MARCA_PONTO)).join("\n").trim(), ponto };
+}

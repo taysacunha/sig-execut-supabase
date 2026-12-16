@@ -15,6 +15,7 @@ import BaixaHorasDialog from "./BaixaHorasDialog";
 import ExcluirDefinitivoDialog, { type AlvoExclusao } from "./ExcluirDefinitivoDialog";
 import { useUserRole } from "@/hooks/useUserRole";
 import CorrecaoMovimentoDialog, { type AlvoCorrecao } from "./CorrecaoMovimentoDialog";
+import EditarLancamentoDialog, { type AlvoEdicao } from "./EditarLancamentoDialog";
 import DesfazerPresencaDialog from "./DesfazerPresencaDialog";
 import EstornoMovimentoDialog, { type AlvoEstorno } from "./EstornoMovimentoDialog";
 import LancamentoHorasDialog from "./LancamentoHorasDialog";
@@ -43,7 +44,7 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
   const [colaborador, setColaborador] = useState(""); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
   const [categoria, setCategoria] = useState("todos"); const [busca, setBusca] = useState(""); const [ordem, setOrdem] = useState("recentes");
   const [limite, setLimite] = useState(25); const [novo, setNovo] = useState(false);
-  const [corrigir, setCorrigir] = useState<AlvoCorrecao>(null); const [compensar, setCompensar] = useState<HoraLancada | null>(null);
+  const [corrigir, setCorrigir] = useState<AlvoCorrecao>(null); const [editarAlvo, setEditarAlvo] = useState<AlvoEdicao>(null); const [compensar, setCompensar] = useState<HoraLancada | null>(null);
   const [estornar, setEstornar] = useState<AlvoEstorno>(null);
   const [pagamento, setPagamento] = useState<AlvoPagamento>(null); const [desfazerPresenca, setDesfazerPresenca] = useState<Alocacao | null>(null);
   const presencas = usePresencasColaborador(colaborador, !!colaborador);
@@ -77,7 +78,7 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
     if (!editar) return null;
     const h = evento.origem; const b = evento.baixa; const q = evento.quitacao; const a = evento.alocacao;
     if (evento.categoria === "lancamento" && h?.status === "ativo") return <>
-      <Button size="sm" variant="outline" onClick={() => setCorrigir({ tipo: "origem", origem: h, nome: pessoa?.nome ?? "Colaborador", vinculadoPresenca: origemVinculada(h), dependentesAtivos: baixas.filter(x => x.origem_id === h.id && x.status === "ativo").length })}>Corrigir</Button>
+      <Button size="sm" variant="outline" onClick={() => setEditarAlvo({ origem: h, nome: pessoa?.nome ?? "Colaborador", vinculadoPresenca: origemVinculada(h) })}>Editar</Button>
       <Button size="sm" variant="outline" disabled={!minutosRestantes(h, baixas)} onClick={() => setCompensar(h)}>Dar baixa / Quitar</Button>
       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "origem", id: h.id, titulo: `${pessoa?.nome ?? "Colaborador"}, ${formatarMinutos(h.minutos)}`, detalhe: origemVinculada(h) ? "Este lançamento está vinculado à presença; desfaça a presença para estornar os movimentos juntos." : "O saldo deixará de contar." })}>Estornar</Button>
     </>;
@@ -132,6 +133,7 @@ export default function ExtratoTab({ editar }: { editar: boolean }) {
     {isSuperAdmin && colaborador && <Button variant="destructive" onClick={() => setExcluir({ id: colaborador, nome: pessoa?.nome ?? "Colaborador" })}>Excluir registros definitivamente (Superadmin)</Button>}
     <LancamentoHorasDialog open={novo} onOpenChange={setNovo} colaboradores={estrutura.data?.colaboradores ?? []} grupos={estrutura.data?.grupos ?? []} membros={estrutura.data?.membros ?? []} inicial={{ colaborador }} />
     <CorrecaoMovimentoDialog alvo={corrigir} baixas={baixas} onClose={() => setCorrigir(null)} />
+    <EditarLancamentoDialog alvo={editarAlvo} baixas={baixas} onClose={() => setEditarAlvo(null)} />
     <BaixaHorasDialog alvo={compensar ? { colaborador, nome: pessoa?.nome ?? "Colaborador", horas: horas.filter(h => h.colaborador_id === colaborador), origem: compensar } : null} baixas={baixas} onClose={() => setCompensar(null)} />
     <ExcluirDefinitivoDialog alvo={excluir} onClose={() => setExcluir(null)} />
     <EstornoMovimentoDialog alvo={estornar} onClose={() => setEstornar(null)} />

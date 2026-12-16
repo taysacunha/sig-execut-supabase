@@ -6498,6 +6498,18 @@ export type Database = {
         Args: { p_alocacoes: string[]; p_justificativa: string }
         Returns: number
       }
+      escala_trabalho_editar_horas: {
+        Args: {
+          p_dia: string
+          p_esperado: string
+          p_justificativa: string
+          p_minutos: number
+          p_motivo: string
+          p_natureza: string
+          p_origem: string
+        }
+        Returns: string
+      }
       escala_trabalho_estornar_baixas: {
         Args: { p_baixas: string[]; p_justificativa: string }
         Returns: undefined

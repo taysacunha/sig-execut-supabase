@@ -12,7 +12,7 @@ describe("Presença por horários reais", () => {
   it("quita dívida e gera só sobra", () => expect(sugestaoDePresenca(120, 236)).toMatchObject({ compensar: 120, extra: 116, debitoRestante: 0 }));
 });
 
-import { calcularPonto, descreverPonto, juntarPonto, pontoVazio, type PontoDia } from "./escalaTrabalhoPresenca";
+import { calcularPonto, descreverPonto, juntarPonto, lerPonto, pontoVazio, type PontoDia } from "./escalaTrabalhoPresenca";
 const dia = (manha: Partial<PontoDia["manha"]>, tarde?: Partial<PontoDia["tarde"]>): PontoDia => {
   const p = pontoVazio();
   return { manha: { ...p.manha, ...manha }, tarde: tarde ? { ...p.tarde, ativo: true, ...tarde } : p.tarde };
@@ -34,5 +34,16 @@ describe("Lançamento por horário de entrada e saída", () => {
     const texto = descreverPonto(dia({ entrada: "10:30", saida: "12:00" }));
     expect(texto).toBe("Manhã: 10:30–12:00");
     expect(juntarPonto(juntarPonto("Atraso", texto), "Manhã: 09:00–12:00")).toBe("Atraso\nPonto — Manhã: 09:00–12:00");
+  });
+  it("a edição abre com os horários que foram lançados", () => {
+    const lido = lerPonto("Chegou atrasado\nPonto — Manhã: 10:30–12:00 • Tarde: 13:00–18:00");
+    expect(lido.texto).toBe("Chegou atrasado");
+    expect(lido.ponto).toEqual({ manha: { ativo: true, entrada: "10:30", saida: "12:00" }, tarde: { ativo: true, entrada: "13:00", saida: "18:00" } });
+    expect(calcularPonto(lido.ponto!)).toBe(390);
+  });
+  it("lançamento antigo sem horários mantém o texto e não inventa horário", () => {
+    expect(lerPonto("Falta do dia 14")).toEqual({ texto: "Falta do dia 14", ponto: null });
+    const antigo = "Atraso\nPonto — Manhã: previsto 09:00–12:00, ponto 10:30–12:00";
+    expect(lerPonto(antigo)).toEqual({ texto: antigo, ponto: null });
   });
 });

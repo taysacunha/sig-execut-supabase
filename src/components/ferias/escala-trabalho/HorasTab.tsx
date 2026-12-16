@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, RefreshCw, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, RotateCcw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { resumoHoras } from "@/lib/escalaTrabalhoBaixas";
 import { formatarDia, formatarMinutos } from "@/lib/escalaTrabalhoCalendario";
 import { formatarDinheiro, minutosRestantes, nomeMotivo, nomeNatureza, nomeStatus, totaisQuitacao, valorHoraExtra } from "@/lib/escalaTrabalhoHoras";
 import BaixaHorasDialog, { type AlvoBaixa } from "./BaixaHorasDialog";
+import EditarLancamentoDialog, { type AlvoEdicao } from "./EditarLancamentoDialog";
 import EstornoMovimentoDialog, { type AlvoEstorno } from "./EstornoMovimentoDialog";
 import ExcluirDefinitivoDialog, { type AlvoExclusao } from "./ExcluirDefinitivoDialog";
 import LancamentoHorasDialog from "./LancamentoHorasDialog";
@@ -21,9 +22,9 @@ import PagamentoStatusDialog, { type AcaoPagamento, type AlvoPagamento } from ".
 export default function HorasTab({ editar }: { editar: boolean }) {
   const movimentos = useEscalaTrabalhoMovimentos(); const estrutura = useEscalaTrabalhoGrupos(); const { isSuperAdmin } = useUserRole();
   const [novo, setNovo] = useState(false); const [natureza, setNatureza] = useState("todos"); const [situacao, setSituacao] = useState("ativo"); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
-  const [expandido, setExpandido] = useState<Set<string>>(new Set()); const [baixar, setBaixar] = useState<AlvoBaixa>(null);
+  const [expandido, setExpandido] = useState<Set<string>>(new Set()); const [baixar, setBaixar] = useState<AlvoBaixa>(null); const [editarAlvo, setEditarAlvo] = useState<AlvoEdicao>(null);
   const [estornar, setEstornar] = useState<AlvoEstorno>(null); const [excluir, setExcluir] = useState<AlvoExclusao>(null); const [pagamento, setPagamento] = useState<AlvoPagamento>(null);
-  const baixas = movimentos.data?.baixas ?? []; const quitacoes = movimentos.data?.quitacoes ?? [];
+  const baixas = movimentos.data?.baixas ?? []; const quitacoes = movimentos.data?.quitacoes ?? []; const vinculos = movimentos.data?.vinculos ?? [];
   const linhas = useMemo(() => {
     const pessoas = estrutura.data?.colaboradores ?? [];
     const filtradas = (movimentos.data?.horas ?? []).filter(h => (natureza === "todos" || h.natureza === natureza) && (situacao === "todos" || h.status === situacao) && (!de || h.dia >= de) && (!ate || h.dia <= ate));
@@ -62,6 +63,7 @@ export default function HorasTab({ editar }: { editar: boolean }) {
           return <div key={h.id} className="rounded-md border p-3 space-y-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{formatarDia(h.dia)} — {nomeMotivo(h.motivo)}</p><p className="text-xs text-muted-foreground">{nomeNatureza(h.natureza)} • {h.justificativa}</p></div><Badge variant={h.status === "ativo" ? "outline" : "secondary"}>{nomeStatus(h.status)}</Badge></div>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm"><span>Lançado: <strong>{formatarMinutos(h.minutos)}</strong></span><span>Disponível nesta origem: <strong>{formatarMinutos(restante)}</strong></span></div>
             {h.status === "estornado" && <p className="text-xs text-muted-foreground">{h.estorno_justificativa}</p>}
+            {h.status === "ativo" && h.updated_at !== h.created_at && <p className="text-xs text-muted-foreground">Editado em {new Date(h.updated_at).toLocaleDateString("pt-BR")}</p>}
             {consumos.length > 0 && <ul className="space-y-2 border-l pl-3">{consumos.map(b => {
               const q = b.quitacao_id ? quitacoes.find(q => q.id === b.quitacao_id) : null;
               return <li key={b.id} className="text-xs space-y-1"><p className={b.status === "estornado" ? "line-through text-muted-foreground" : ""}>{formatarDia(b.dia)}: <strong>{formatarMinutos(b.minutos)}</strong> — {nomeMotivo(b.motivo)} ({nomeStatus(b.status)}){b.grupo_baixa_id ? " • operação em conjunto" : ""}{q?.tarifa_excepcional && <span className="font-medium"> • Tarifa excepcional: {q.justificativa_tarifa}</span>}{q ? ` • ${nomeStatus(q.status)}${q.data_pagamento ? ` em ${formatarDia(q.data_pagamento)}` : ""} • ${formatarDinheiro(Number(b.valor_hora))}/h = ${formatarDinheiro(Number(b.valor_total))}` : ""}</p><p className="text-muted-foreground">{b.justificativa}</p>
@@ -69,7 +71,7 @@ export default function HorasTab({ editar }: { editar: boolean }) {
                 {editar && q && q.status !== "estornado" && <div className="flex flex-wrap gap-1">{q.status === "pendente" ? <Button size="sm" variant="outline" onClick={() => abrirPagamento(q.id, "pagar", c.nome)}>Informar pagamento</Button> : <><Button size="sm" variant="outline" onClick={() => abrirPagamento(q.id, "editar", c.nome)}>Editar data</Button><Button size="sm" variant="outline" onClick={() => abrirPagamento(q.id, "desfazer", c.nome)}>Desfazer pago</Button></>}<Button size="sm" variant="ghost" className="text-destructive" onClick={() => abrirPagamento(q.id, "estornar", c.nome)}>Estornar quitação</Button></div>}
               </li>;
             })}</ul>}
-            {editar && h.status === "ativo" && <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!restante} onClick={() => setBaixar({ colaborador: c.id, nome: c.nome, horas: c.horas, origem: h })}>Dar baixa / Quitar</Button><Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "origem", id: h.id, titulo: `${c.nome}, ${formatarMinutos(h.minutos)} de ${formatarDia(h.dia)}`, detalhe: "Desfaça primeiro as baixas ou a presença vinculada. A origem deixará de contar no saldo, sem apagar o histórico." })}>Estornar lançamento</Button></div>}
+            {editar && h.status === "ativo" && <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!restante} onClick={() => setBaixar({ colaborador: c.id, nome: c.nome, horas: c.horas, origem: h })}>Dar baixa / Quitar</Button><Button size="sm" variant="outline" onClick={() => setEditarAlvo({ origem: h, nome: c.nome, vinculadoPresenca: vinculos.some(v => v.status === "ativo" && v.tipo === "lote" && v.registro_id === h.lote_id) })}><Pencil className="mr-1 h-3 w-3" />Editar</Button><Button size="sm" variant="ghost" className="text-destructive" onClick={() => setEstornar({ tipo: "origem", id: h.id, titulo: `${c.nome}, ${formatarMinutos(h.minutos)} de ${formatarDia(h.dia)}`, detalhe: "Desfaça primeiro as baixas ou a presença vinculada. A origem deixará de contar no saldo, sem apagar o histórico." })}>Estornar lançamento</Button></div>}
           </div>;
         })}</section>)}</div>{isSuperAdmin && <div className="border-t pt-3"><Button size="sm" variant="destructive" onClick={() => setExcluir({ id: c.id, nome: c.nome })}>Excluir registros definitivamente (Superadmin)</Button><p className="mt-1 text-xs text-muted-foreground">Apaga todos os registros deste colaborador no módulo, não apenas os filtrados. Não pode ser desfeito.</p></div>}</div>}
       </article>;
@@ -77,6 +79,7 @@ export default function HorasTab({ editar }: { editar: boolean }) {
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{tabela.filteredData.length} colaborador(es)</span><div className="flex items-center gap-2"><Select value={String(tabela.itemsPerPage)} onValueChange={v => tabela.setItemsPerPage(Number(v))}><SelectTrigger aria-label="Colaboradores por página" className="w-24"><SelectValue /></SelectTrigger><SelectContent>{[25, 50, 100].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent></Select><Button variant="outline" size="icon" aria-label="Página anterior de lançamentos" disabled={pagina <= 1} onClick={() => tabela.setCurrentPage(pagina - 1)}><ChevronLeft className="h-4 w-4" /></Button><span>{pagina} / {Math.max(1, tabela.totalPages)}</span><Button variant="outline" size="icon" aria-label="Próxima página de lançamentos" disabled={pagina >= tabela.totalPages} onClick={() => tabela.setCurrentPage(pagina + 1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
     <LancamentoHorasDialog open={novo} onOpenChange={setNovo} colaboradores={estrutura.data?.colaboradores ?? []} grupos={estrutura.data?.grupos ?? []} membros={estrutura.data?.membros ?? []} />
     <BaixaHorasDialog alvo={baixar} baixas={baixas} onClose={() => setBaixar(null)} />
+    <EditarLancamentoDialog alvo={editarAlvo} baixas={baixas} onClose={() => setEditarAlvo(null)} />
     <EstornoMovimentoDialog alvo={estornar} onClose={() => setEstornar(null)} />
     <PagamentoStatusDialog alvo={pagamento} onClose={() => setPagamento(null)} />
     <ExcluirDefinitivoDialog alvo={excluir} onClose={() => setExcluir(null)} />

@@ -122,6 +122,14 @@ describe("Escala de Trabalho: visitante não acessa dados nem ações", () => {
     expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });
+  it("não permite editar lançamento sem autenticação", async () => {
+    const { data, error } = await db.rpc("escala_trabalho_editar_horas", {
+      p_origem: fakeId, p_esperado: "2026-12-06T00:00:00Z", p_dia: "2026-11-14", p_natureza: "debito",
+      p_minutos: 90, p_motivo: "falta", p_justificativa: "Teste de acesso anônimo",
+    });
+    expect(error?.code).toBe("42501");
+    expect(data).toBeNull();
+  });
   it("não permite corrigir lançamento ou baixa sem autenticação", async () => {
     const horas = await db.rpc("escala_trabalho_substituir_horas", {
       p_origem: fakeId, p_esperado: "2026-12-06T00:00:00Z", p_dia: "2026-11-18", p_natureza: "debito",

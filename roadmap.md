@@ -108,3 +108,8 @@
 
 ## Lançamento só com entrada e saída
 - [x] Retirado o "horário previsto" do lançamento, da baixa e da correção; ficam manhã e/ou tarde com entrada e saída, e o tipo é escolhido. Combinado × realizado só no sábado.
+
+## Editar lançamento de horas
+- [x] Botão "Editar" em Horas e baixas e no Extrato: corrige data, horários, tipo, motivo e justificativa no próprio lançamento, sem estorno, com histórico do antes e depois.
+- [x] 221 testes aprovados, verificação no banco com dados descartados e tela conferida com dados simulados; registro em /dev.
+- [ ] Conferir a edição com Rhanna autenticada — sessão externa indisponível para meus testes.

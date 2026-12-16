@@ -93,6 +93,13 @@ export const useEstornarHoras = () => useAcao<{ origens: string[]; justificativa
 export const useEstornarBaixas = () => useAcao<{ baixas: string[]; justificativa: string }>(d =>
   supabase.rpc("escala_trabalho_estornar_baixas", { p_baixas: d.baixas, p_justificativa: d.justificativa }));
 
+export interface EdicaoHoras { origem: string; esperado: string; dia: string; natureza: "debito" | "credito"; minutos: number; motivo: string; justificativa: string }
+/** Altera o próprio lançamento (erro de data, horário, tipo ou motivo), sem estorno; a auditoria guarda o antes e o depois. */
+export const useEditarHoras = () => useAcao<EdicaoHoras, string>(d => supabase.rpc("escala_trabalho_editar_horas", {
+  p_origem: d.origem, p_esperado: d.esperado, p_dia: d.dia, p_natureza: d.natureza, p_minutos: d.minutos,
+  p_motivo: d.motivo, p_justificativa: d.justificativa,
+}));
+
 export interface CorrigirHoras { origem: string; esperado: string; dia: string; natureza: "debito" | "credito"; minutos: number; motivo: string; justificativa: string; motivoEdicao: string }
 export const useSubstituirHoras = () => useAcao<CorrigirHoras, string>(d => supabase.rpc("escala_trabalho_substituir_horas", {
   p_origem: d.origem, p_esperado: d.esperado, p_dia: d.dia, p_natureza: d.natureza, p_minutos: d.minutos,
