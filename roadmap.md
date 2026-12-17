@@ -128,3 +128,7 @@
 - [x] Cadastro/edição manual: conflito de setor mostra datas livres ou segue como exceção; meses seguidos pedem confirmação.
 - [x] 244 testes aprovados e telas conferidas com dados simulados.
 - [ ] Conferir com Rhanna autenticada no gerador e no cadastro — sessão externa indisponível para meus testes.
+
+## Férias: período aquisitivo nas férias geradas
+- [x] Gerador grava o período aquisitivo; 31 férias de 2027 preenchidas; tela carrega mesmo se a atualização de situação falhar; 252 testes aprovados.
+- [ ] Rhanna escolher o período e tirar 1 dia do gozo nas férias de 2027 da Jayenne (1 dia antecipado), e escolher o período de Rostephania, Daise e Lidiane (saldo parcial) — decisão dela no cadastro.

@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { addDays, parseISO, format } from "date-fns";
 import { getConcessivoInfo, suggestSecondPeriod, periodsOverlap } from "@/lib/feriasConcessivo";
 import { mesesSeguidos, descricaoMesesSeguidos } from "@/lib/feriasMesesSeguidos";
+import { diasFeriasNovas, periodoAquisitivoDevido, usoPorColaborador, type UsoPeriodos } from "@/lib/feriasPeriodoAquisitivo";
 import { iniciosDoMes, lerRegrasInicio, motivoInicioBloqueado, proximoInicioPermitido, type FeriadoRef, type RegrasInicio } from "@/lib/feriasRegrasInicio";
 
 export interface FormularioAnual {
@@ -636,6 +637,30 @@ export async function generateVacations(
   return result;
 }
 
+/** Admissão e dias já usados por período dos colaboradores, para identificar o período aquisitivo ao salvar. */
+async function carregarUsoPeriodos(vacations: GeneratedVacation[]): Promise<{ admissao: Record<string, string | null>; uso: Record<string, UsoPeriodos> }> {
+  const ids = [...new Set(vacations.map(v => v.colaborador_id))];
+  if (!ids.length) return { admissao: {}, uso: {} };
+  const db = supabase as any;
+  const lista = async (q: PromiseLike<{ data: any[] | null; error: any }>) => { const { data, error } = await q; if (error) throw error; return data || []; };
+  const [colabs, ferias, quitados, antecipacoes] = await Promise.all([
+    lista(db.from("ferias_colaboradores").select("id, data_admissao").in("id", ids)),
+    lista(db.from("ferias_ferias").select("id, colaborador_id, status, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, periodo_aquisitivo_inicio, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim, q2_cancelado, periodo_unico").in("colaborador_id", ids)),
+    lista(db.from("ferias_periodos_quitados").select("colaborador_id, periodo_inicio, dias_quitados").in("colaborador_id", ids)),
+    lista(db.from("ferias_antecipacoes").select("colaborador_id, periodo_inicio, dias, status").in("colaborador_id", ids)),
+  ]);
+  const feriasDoColab = ferias.filter(f => ids.includes(f.colaborador_id));
+  const feriasIds = feriasDoColab.map(f => f.id).filter(Boolean);
+  const [gozo, retornos] = feriasIds.length ? await Promise.all([
+    lista(db.from("ferias_gozo_periodos").select("ferias_id, tipo, data_inicio, data_fim").in("ferias_id", feriasIds)),
+    lista(db.from("ferias_retornos_antecipados").select("ferias_id, dias, status").in("ferias_id", feriasIds)),
+  ]) : [[], []];
+  const admissao: Record<string, string | null> = {};
+  for (const c of colabs) if (c?.id) admissao[c.id] = c.data_admissao ?? null;
+  const substituidas = vacations.flatMap(v => v.substitui_ids || []);
+  return { admissao, uso: usoPorColaborador({ ferias: feriasDoColab, gozo, quitados, antecipacoes, retornos }, substituidas) };
+}
+
 // Save generated vacations to database
 export async function saveGeneratedVacations(
   vacations: GeneratedVacation[],
@@ -644,10 +669,15 @@ export async function saveGeneratedVacations(
 ): Promise<{ saved: number; errors: string[] }> {
   const errors: string[] = [];
   let saved = 0;
+  // Sem esses dados as férias são salvas sem período aquisitivo, para escolha manual depois.
+  const periodos = await carregarUsoPeriodos(vacations).catch((e) => { console.warn("Período aquisitivo não identificado:", e); return { admissao: {}, uso: {} } as Awaited<ReturnType<typeof carregarUsoPeriodos>>; });
 
   for (const vacation of vacations) {
     try {
       const unico = !!vacation.periodo_unico;
+      const usoColab = (periodos.uso[vacation.colaborador_id] ||= {});
+      const diasPeriodo = diasFeriasNovas(vacation);
+      const aquisitivo = periodoAquisitivoDevido(periodos.admissao[vacation.colaborador_id], vacation.quinzena1_inicio, diasPeriodo, usoColab);
       const vende = !!vacation.vender_dias && (vacation.dias_vendidos || 0) > 0;
       const avisos = vacation.avisos_inicio || [];
       const excecao = unico || vacation.is_excecao || avisos.length > 0 || (forceExceptions && vacation.conflicts.length > 0);
@@ -683,10 +713,13 @@ export async function saveGeneratedVacations(
           avisos.length > 0 ? `Data alterada no gerador fora das regras de início: ${avisos.join("; ")}` : null,
         ].filter(Boolean).join(". ") || null,
         origem: vacation.origem,
+        periodo_aquisitivo_inicio: aquisitivo?.inicio ?? null,
+        periodo_aquisitivo_fim: aquisitivo?.fim ?? null,
       });
 
       if (error) throw error;
       saved++;
+      if (aquisitivo) usoColab[aquisitivo.inicio] = (usoColab[aquisitivo.inicio] || 0) + diasPeriodo;
       if (anoReferencia) {
         await supabase.from("ferias_formulario_anual")
           .update({ status: "aprovado", updated_at: new Date().toISOString() })

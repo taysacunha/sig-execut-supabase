@@ -173,6 +173,7 @@ export default function FeriasFerias() {
   const [contadorAnosAquisitivos, setContadorAnosAquisitivos] = useState<string[]>([]);
 
   const [activeTab, setActiveTab] = useState("ferias");
+  const [avisoStatus, setAvisoStatus] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [setorFilter, setSetorFilter] = useState<string>("all");
@@ -216,11 +217,10 @@ export default function FeriasFerias() {
   const { data: ferias = [], isLoading: feriasLoading, error: feriasError } = useQuery({
     queryKey: ["ferias-ferias", anoFilter],
     queryFn: async () => {
+      // A atualização automática da situação não pode impedir a listagem: se falhar, avisa e segue.
       const { error: statusError } = await supabase.rpc("atualizar_status_ferias");
-      if (statusError) {
-        console.error("Erro ao atualizar status de férias:", statusError);
-        throw new Error(`Falha ao atualizar status: ${statusError.message}`);
-      }
+      if (statusError) console.error("Erro ao atualizar status de férias:", statusError);
+      setAvisoStatus(statusError ? statusError.message : null);
       const { data, error } = await supabase
         .from("ferias_ferias")
         .select(`*, colaborador:ferias_colaboradores!colaborador_id (id, nome, setor_titular:ferias_setores!setor_titular_id (id, nome))`)
@@ -924,12 +924,12 @@ export default function FeriasFerias() {
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="max-w-xs text-xs">
-                    Refere-se ao ano do <strong>período aquisitivo</strong>, não ao ano em que o gozo foi marcado. Ex.: período aquisitivo 2025 pode ter gozo marcado em 2026 — selecione 2025.
+                    Mostra as férias cujo <strong>1º período começa</strong> no ano escolhido. Ex.: para ver as férias marcadas para 2027, selecione 2027; férias que começam em dezembro de 2025 aparecem em 2025.
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             </div>
-            <span className="text-[11px] text-muted-foreground whitespace-nowrap">Ano do período aquisitivo</span>
+            <span className="text-[11px] text-muted-foreground whitespace-nowrap">Ano em que as férias começam</span>
           </div>
           <Select value={anoFilter} onValueChange={setAnoFilter}>
             <SelectTrigger className="w-32"><SelectValue placeholder="Ano" /></SelectTrigger>
@@ -964,7 +964,13 @@ export default function FeriasFerias() {
           {feriasError && (
             <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive text-sm flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>Erro ao atualizar status das férias: {feriasError.message}. Os dados exibidos podem estar desatualizados.</span>
+              <span>Não foi possível carregar as férias: {feriasError.message}. Recarregue a página para tentar novamente.</span>
+            </div>
+          )}
+          {!feriasError && avisoStatus && (
+            <div className="rounded-lg border border-orange-500/40 bg-orange-500/10 p-4 text-sm flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
+              <span>A situação das férias (aprovada, em gozo, concluída) não pôde ser atualizada agora: {avisoStatus} As férias abaixo foram carregadas normalmente.</span>
             </div>
           )}
 
@@ -1010,7 +1016,10 @@ export default function FeriasFerias() {
                 <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
               ) : filteredFerias.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                  <Calendar className="h-12 w-12 mb-4 opacity-50" /><p>Nenhuma férias encontrada</p><p className="text-sm">Clique em "Gerar Férias" para criar a partir dos formulários</p>
+                  <Calendar className="h-12 w-12 mb-4 opacity-50" />
+                  {feriasError
+                    ? <p>As férias não puderam ser carregadas</p>
+                    : <><p>Nenhuma férias encontrada</p><p className="text-sm">Clique em "Gerar Férias" para criar a partir dos formulários</p></>}
                 </div>
               ) : (
                 <div className="overflow-x-auto">

@@ -85,6 +85,27 @@ describe("período da venda", () => {
   });
 });
 
+describe("período aquisitivo ao salvar", () => {
+  const salvar = async () => {
+    db.ferias_formulario_anual = [form("ana")];
+    db.ferias_colaboradores = [{ id: "ana", data_admissao: "2020-01-10" }];
+    inserts.length = 0;
+    await saveGeneratedVacations([(await generateVacations(2027)).success[0]]);
+    return inserts.find((i) => i.table === "ferias_ferias").row;
+  };
+  it("grava o período calculado pela admissão", async () => {
+    db.ferias_antecipacoes = [];
+    const row = await salvar();
+    expect([row.periodo_aquisitivo_inicio, row.periodo_aquisitivo_fim]).toEqual(["2026-01-10", "2027-01-10"]);
+  });
+  it("com dia antecipado no período, salva sem período para escolha manual", async () => {
+    db.ferias_antecipacoes = [{ colaborador_id: "ana", periodo_inicio: "2026-01-10", dias: 1, status: "ativo" }];
+    const row = await salvar();
+    expect(row.periodo_aquisitivo_inicio).toBeNull();
+    db.ferias_antecipacoes = [];
+  });
+});
+
 describe("aviso ao salvar a prévia", () => {
   it("lista quem fica pendente quando há conflito não marcado", async () => {
     db.ferias_formulario_anual = [form("ana", { periodo2_mes: null }), form("bia", { periodo2_mes: null })];

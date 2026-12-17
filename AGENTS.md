@@ -73,3 +73,6 @@
 - Decide whether a broker may take an external shift only through `getCandidateBlock`, shared by allocation and the final balancing stage; rules checked elsewhere let the two disagree and recreate uneven weeks.
 - Keep `rebalanceExternalEquity` (pure algorithm in `scheduleEquity`) as the last external stage, after emergency allocation and before weekday internals; any later external stage must be followed by it so nobody ends two or more shifts above an eligible colleague.
 - Mutate external assignments only through `registerExternal`/`releaseExternal` (exact inverses); partial manual bookkeeping leaves Bessa, weekend and consecutive-day counters wrong.
+
+## Vacation acquisition period
+- Resolve the acquisition period of generated vacations only through `feriasPeriodoAquisitivo` (due period, skipping exhausted ones, blank when balance is partial); `ferias_proteger_retorno` must not block status-only updates, or one record without a period stops the status routine for everyone.
