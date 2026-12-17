@@ -675,10 +675,10 @@ export function generateValidationReport(result: PostValidationResult): string {
 }
 
 // ═══════════════════════════════════════════════════════════
-// FUNÇÃO PARA LOG NO CONSOLE
+// COMPATIBILIDADE: RELATÓRIOS FICAM NA INTERFACE, NÃO NO CONSOLE
 // ═══════════════════════════════════════════════════════════
-export function logValidationResult(result: PostValidationResult): void {
-  console.log("\n" + generateValidationReport(result));
+export function logValidationResult(_result: PostValidationResult): void {
+  // O relatório contém dados pessoais; os chamadores o exibem na interface autorizada.
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -746,7 +746,7 @@ export async function detectUnallocatedDemands(
   const results: UnallocatedDemand[] = [];
   const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
-  console.log(`🔍 detectUnallocatedDemands: ${weekStartDate} → ${weekEndDate}`);
+  
 
   // Buscar locais ativos com períodos e configs
   const { data: locations } = await supabase.from("locations").select(`
@@ -847,7 +847,7 @@ export async function detectUnallocatedDemands(
 
       for (const shift of missingShifts) {
         const shiftLabel = shift === "morning" ? "Manhã" : "Tarde";
-        console.error(`❌ FALTANDO: ${location.name} - ${dateStr} - ${shiftLabel}`);
+        
 
         // Gerar justificativa
         const configuredBrokers = locationBrokersMap.get(location.id) || [];
@@ -907,6 +907,6 @@ export async function detectUnallocatedDemands(
     }
   }
 
-  console.log(`🔍 detectUnallocatedDemands: ${results.length} turnos não alocados encontrados`);
+  
   return results;
 }

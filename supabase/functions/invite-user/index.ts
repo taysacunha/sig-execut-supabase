@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { canRecreatePendingAccount } from "./recreationScope.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -135,11 +136,17 @@ serve(async (req: Request) => {
     // Escopo do admin: sistemas com view_edit
     let adminScope: Set<string> | null = null;
     if (callerRole === "admin") {
-      const { data: mySystems } = await adminClient
+      const { data: mySystems, error: mySystemsError } = await adminClient
         .from("system_access")
         .select("system_name")
         .eq("user_id", caller.id)
         .eq("permission_type", "view_edit");
+      if (mySystemsError) {
+        return new Response(
+          JSON.stringify({ error: "Não foi possível conferir suas permissões." }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       adminScope = new Set((mySystems || []).map((r: any) => r.system_name));
       // No reenvio os acessos enviados na requisição são ignorados: valem apenas os já gravados.
       const requested = resend ? [] : (systems || []).map((s) => s.system_name);
@@ -218,16 +225,25 @@ serve(async (req: Request) => {
       const oldUserId = existingUser.id;
 
       // Salvar as informações de role, systems e profile
-      const { data: existingRoleData } = await adminClient
+      const { data: existingRoleData, error: existingRoleError } = await adminClient
         .from("user_roles")
         .select("role")
         .eq("user_id", oldUserId)
         .single();
       
-      const { data: existingSystemsData } = await adminClient
+      const { data: existingSystemsData, error: existingSystemsError } = await adminClient
         .from("system_access")
         .select("system_name, permission_type")
         .eq("user_id", oldUserId);
+
+      if (existingRoleError || existingSystemsError || !canRecreatePendingAccount(
+        callerRole, existingRoleData?.role ?? null, existingSystemsData, adminScope,
+      )) {
+        return new Response(
+          JSON.stringify({ error: "Você não tem permissão para reenviar o convite deste usuário." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       const { data: existingProfileData } = await adminClient
         .from("user_profiles")
@@ -399,8 +415,16 @@ serve(async (req: Request) => {
       }
       
       // Salvar dados antes de deletar para poder restaurar se o convite falhar
-      const { data: savedRole } = await adminClient.from("user_roles").select("role").eq("user_id", existingUser.id).single();
-      const { data: savedSystems } = await adminClient.from("system_access").select("system_name, permission_type").eq("user_id", existingUser.id);
+      const { data: savedRole, error: savedRoleError } = await adminClient.from("user_roles").select("role").eq("user_id", existingUser.id).single();
+      const { data: savedSystems, error: savedSystemsError } = await adminClient.from("system_access").select("system_name, permission_type").eq("user_id", existingUser.id);
+      if (savedRoleError || savedSystemsError || !canRecreatePendingAccount(
+        callerRole, savedRole?.role ?? null, savedSystems, adminScope,
+      )) {
+        return new Response(
+          JSON.stringify({ error: "Você não tem permissão para recriar o convite deste usuário." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       const { data: savedProfile } = await adminClient.from("user_profiles").select("name").eq("user_id", existingUser.id).single();
 
       console.log(`Deleting existing pending user ${existingUser.id} to recreate`);

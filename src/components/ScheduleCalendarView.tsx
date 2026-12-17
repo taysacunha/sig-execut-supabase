@@ -306,16 +306,6 @@ export function ScheduleCalendarView({ assignments, scheduleWeekStart, scheduleW
                 const morningAssignments = dayAssignments.filter(a => a.shift_type === "morning");
                 const afternoonAssignments = dayAssignments.filter(a => a.shift_type === "afternoon");
                 
-                // Log warning se houver duplicatas
-                if (morningAssignments.length > 1) {
-                  console.warn(`⚠️ DUPLICATA DETECTADA: ${broker.name} tem ${morningAssignments.length} alocações de manhã em ${day}:`, 
-                    morningAssignments.map(a => a.location?.name).join(", "));
-                }
-                if (afternoonAssignments.length > 1) {
-                  console.warn(`⚠️ DUPLICATA DETECTADA: ${broker.name} tem ${afternoonAssignments.length} alocações de tarde em ${day}:`,
-                    afternoonAssignments.map(a => a.location?.name).join(", "));
-                }
-                
                 // Priorizar EXTERNO sobre INTERNO se houver duplicata
                 const morning = morningAssignments.find(a => a.location?.location_type === "external") 
                               || morningAssignments[0];

@@ -140,3 +140,8 @@
 ## Dashboard: saldo de férias
 - [x] Dashboard usa diasGozoInterno, sem confundir venda com gozo; testes de saldo zero e saldo pendente e navegador com dados simulados aprovados (259 testes).
 - [x] Correção registrada em /dev (1h), sem alteração de férias ou quitações.
+
+## Segurança — nove apontamentos selecionados
+- [x] Restringir repasses por centro, vínculos de Estoque, contas desativadas, email confirmado e promoção inicial.
+- [x] Remover dados pessoais dos diagnósticos de escala e proteger os dois caminhos de recriação de convite.
+- [x] Validar 270 testes, suíte SQL isolada com rollback e recusa de convite sem autenticação; registrar 3h em /dev e marcar os nove apontamentos como corrigidos.

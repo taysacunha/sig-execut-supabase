@@ -308,7 +308,6 @@ function hasThreeConsecutiveExternals(
     const diff2 = differenceInDays(allDates[i + 2], allDates[i + 1]);
     
     if (diff1 === 1 && diff2 === 1) {
-      console.log(`   ❌ BLOQUEIO ABSOLUTO: ${brokerId} teria 3 dias externos consecutivos: ${format(allDates[i], "dd/MM")}, ${format(allDates[i+1], "dd/MM")}, ${format(allDates[i+2], "dd/MM")}`);
       return true; // Encontrou 3 dias consecutivos
     }
   }
@@ -733,7 +732,6 @@ function checkTrulyInviolableRulesWithRelaxation(
   if (hasConsecutivePrev || hasConsecutiveNext) {
     if (allowRelaxRule8) {
       // Permitir com flag de relaxamento
-      console.log(`   ⚠️ REGRA 8 RELAXADA: ${broker.brokerName} terá dias consecutivos (${hasConsecutivePrev ? prevDay : nextDay} + ${demand.dateStr})`);
       // Continua a verificação, mas marca que relaxou
     } else {
       const consecutiveDay = hasConsecutivePrev ? prevDay : nextDay;
@@ -1139,9 +1137,6 @@ function analyzeBottlenecks(
   brokerQueue: BrokerQueueItem[],
   lastWeekExternals: { brokerId: string; date: string }[]
 ): { analyses: BottleneckAnalysis[]; reservations: ReservationMap } {
-  console.log("\n═══════════════════════════════════════════════════════════");
-  console.log("🔍 ANÁLISE DE GARGALOS COM LOOKAHEAD E CONTEXTO (V2)");
-  console.log("═══════════════════════════════════════════════════════════");
 
   const analyses: BottleneckAnalysis[] = [];
   const reservations: ReservationMap = new Map();
@@ -1208,7 +1203,6 @@ function analyzeBottlenecks(
 
   // PASSO 1: Para cada demanda externa, calcular corretores elegíveis
   // usando regras FIXAS + regras de CONTEXTO (consecutivos da semana anterior)
-  console.log("\n📊 PASSO 1: Calculando elegibilidade com contexto...");
   
   for (const demand of demands) {
     const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
@@ -1241,27 +1235,21 @@ function analyzeBottlenecks(
     
     // Log especial para domingos
     if (demand.dayOfWeek === "sunday") {
-      console.log(`   🌅 DOMINGO ${demand.dateStr} - ${demand.locationName} - ${demand.shift}: ${eligibleForDemand.length} elegíveis`);
       if (eligibleForDemand.length === 0) {
-        console.log(`      ⚠️ NENHUM corretor elegível para domingo!`);
         // Verificar todos os corretores para entender por que
         for (const broker of brokerQueue) {
           const hasSunday = broker.availableWeekdays.includes("sunday");
           const isEligible = demand.eligibleBrokerIds.includes(broker.brokerId);
           if (!hasSunday) {
-            console.log(`      - ${broker.brokerName}: não tem domingo em available_weekdays`);
           } else if (!isEligible) {
-            console.log(`      - ${broker.brokerName}: não está na lista de elegíveis do local`);
           } else {
             const fixedCheck = checkFixedRulesForBottleneck(broker, demand, lastWeekExternals);
             if (!fixedCheck.allowed) {
-              console.log(`      - ${broker.brokerName}: bloqueado por regra fixa - ${fixedCheck.reason}`);
             }
           }
         }
       } else {
         const brokerNames = eligibleForDemand.map(id => brokerQueue.find(b => b.brokerId === id)?.brokerName || "?").join(", ");
-        console.log(`      Elegíveis: ${brokerNames}`);
       }
     }
     
@@ -1278,7 +1266,6 @@ function analyzeBottlenecks(
     } else if (demand.dayOfWeek === "sunday" && eligibleForDemand.length <= 3) {
       // NOVO: Domingos com poucos elegíveis (até 3) são considerados HIGH priority
       priority = 'high';
-      console.log(`   🌅 ${demand.locationName} ${demand.dateStr} domingo marcado como HIGH (${eligibleForDemand.length} elegíveis)`);
     } else {
       priority = 'normal';
     }
@@ -1312,7 +1299,6 @@ function analyzeBottlenecks(
   });
   
   // PASSO 3: LOOKAHEAD - Verificar impacto cascata antes de criar reservas
-  console.log("\n📊 PASSO 2: LOOKAHEAD - Analisando impacto cascata...");
   
   // Criar snapshot do mapa de elegíveis para simulação
   const eligibleMapSnapshot = new Map(demandEligibleMap);
@@ -1333,16 +1319,11 @@ function analyzeBottlenecks(
       );
       
       if (blockCheck.blocks && blockCheck.blockedDemand) {
-        console.log(`   ⚠️ CONFLITO DETECTADO:`);
-        console.log(`      ${broker?.brokerName} é único para ${analysis.demand.locationName} (${analysis.demand.dateStr})`);
-        console.log(`      MAS também é crítico para ${blockCheck.blockedDemand.locationName} (${blockCheck.blockedDemand.dateStr})`);
-        console.log(`      → Isso é um gargalo de CONFIGURAÇÃO, não de geração`);
       }
     }
   }
   
   // PASSO 4: Criar reservas obrigatórias para gargalos críticos
-  console.log("\n📊 PASSO 3: GARGALOS IDENTIFICADOS:");
   
   let criticalCount = 0;
   let highCount = 0;
@@ -1369,8 +1350,6 @@ function analyzeBottlenecks(
       analysis.reservedBrokerId = brokerId;
       analysis.reservationReason = reservation.reason;
       
-      console.log(`   🔴 CRÍTICO: ${analysis.demand.locationName} - ${analysis.demand.dateStr} - ${analysis.demand.shift}`);
-      console.log(`      → RESERVADO: ${broker?.brokerName} (único elegível)`);
       
       // Atualizar restrições de dias consecutivos
       const demandDate = analysis.demand.date;
@@ -1383,30 +1362,20 @@ function analyzeBottlenecks(
     } else if (analysis.priority === 'high') {
       highCount++;
       const brokerNames = analysis.eligibleBrokers.map(id => brokerQueue.find(b => b.brokerId === id)?.brokerName || "?").join(", ");
-      console.log(`   🟡 ALTO RISCO: ${analysis.demand.locationName} - ${analysis.demand.dateStr} - ${analysis.demand.shift}`);
-      console.log(`      → Elegíveis (${analysis.eligibleBrokers.length}): ${brokerNames}`);
     }
   }
   
-  console.log(`\n📊 RESUMO: ${criticalCount} críticos, ${highCount} alto risco, ${analyses.length - criticalCount - highCount} normais`);
-  console.log(`   Reservas obrigatórias criadas: ${reservations.size}`);
   
   // Log especial para domingos
   const sundayDemands = analyses.filter(a => a.demand.dayOfWeek === "sunday");
   if (sundayDemands.length > 0) {
-    console.log("\n🌅 ANÁLISE ESPECIAL DE DOMINGOS:");
     for (const sunday of sundayDemands) {
-      console.log(`   ${sunday.demand.locationName} - ${sunday.demand.dateStr} - ${sunday.demand.shift}`);
-      console.log(`      Prioridade: ${sunday.priority}`);
-      console.log(`      Elegíveis: ${sunday.eligibleBrokers.length}`);
       if (sunday.reservedBrokerId) {
         const broker = brokerQueue.find(b => b.brokerId === sunday.reservedBrokerId);
-        console.log(`      Reservado: ${broker?.brokerName}`);
       }
     }
   }
   
-  console.log("═══════════════════════════════════════════════════════════\n");
   
   return { analyses, reservations };
 }
@@ -1559,8 +1528,6 @@ function deConsecutivizeExternals(
   possibleDemands: ExternalDemand[],
   internalLocIds: Set<string>
 ): { swapsAttempted: number; swapsSuccessful: number } {
-  console.log("\n🔄 ETAPA 8.8: DESCONSECUTIVAR EXTERNOS (OTIMIZAÇÃO)");
-  console.log("─────────────────────────────────────────────────────────────");
   
   let swapsAttempted = 0;
   let swapsSuccessful = 0;
@@ -1601,15 +1568,12 @@ function deConsecutivizeExternals(
   }
   
   if (consecutivePairs.length === 0) {
-    console.log("   ✅ Nenhum par de dias consecutivos encontrado!");
     return { swapsAttempted: 0, swapsSuccessful: 0 };
   }
   
-  console.log(`   📊 ${consecutivePairs.length} pares de dias consecutivos encontrados`);
   
   // 2. Para cada par, tentar trocar UM dos plantões para outro corretor
   for (const pair of consecutivePairs) {
-    console.log(`   🔍 Analisando: ${pair.brokerName} - ${pair.date1} + ${pair.date2}`);
     
     // Tentar trocar o plantão do date2 (segundo dia) - geralmente mais flexível
     const assignmentsToSwap = context.assignments.filter(a =>
@@ -1675,16 +1639,12 @@ function deConsecutivizeExternals(
         context.dailyExternalAssignments.get(pair.date2)!.add(newBroker.brokerId);
         
         swapsSuccessful++;
-        console.log(`   ✅ SWAP: ${demand.locationName} ${pair.date2} ${demand.shift}`);
-        console.log(`      ${oldBroker.brokerName} → ${newBroker.brokerName}`);
-        console.log(`      Consecutivo quebrado!`);
         
         break; // Só precisa trocar um plantão do par
       }
     }
   }
   
-  console.log(`\n📊 RESULTADO: ${swapsSuccessful}/${swapsAttempted} swaps bem-sucedidos`);
   
   return { swapsAttempted, swapsSuccessful };
 }
@@ -1848,7 +1808,6 @@ function findBrokerForDemand(
         a.shift_type !== demand.shift
       );
       if (hasOtherShiftSameLocation) {
-        console.log(`   ⛔ ÚNICO CONFIGURADO: ${onlyBroker.brokerName} já tem outro turno em ${demand.locationName} - NÃO ALOCADO (regra absoluta)`);
         return { broker: null, reason: "PROIBIDO: Único corretor já tem outro turno no mesmo local" };
       }
       
@@ -1870,13 +1829,10 @@ function findBrokerForDemand(
       );
       
       if (!hasPhysicalConflict && !weekendCheck.hasConflict) {
-        console.log(`   🔴 ÚNICO CONFIGURADO (${configuredBrokersCount}): ${onlyBroker.brokerName} é o único para ${demand.locationName} - ALOCADO (ignora outras regras)`);
         return { broker: onlyBroker, reason: "ÚNICO CORRETOR CONFIGURADO - regra suprema" };
       } else if (weekendCheck.hasConflict) {
-        console.log(`   ⚠️ ÚNICO CONFIGURADO: ${onlyBroker.brokerName} tem conflito de fim de semana (já tem ${weekendCheck.conflictDay}) para ${demand.locationName}`);
         return { broker: null, reason: `Único corretor tem conflito de fim de semana (${weekendCheck.conflictDay})` };
       } else {
-        console.log(`   ⚠️ ÚNICO CONFIGURADO: ${onlyBroker.brokerName} tem conflito físico no mesmo horário para ${demand.locationName}`);
         return { broker: null, reason: "Único corretor tem conflito físico" };
       }
     }
@@ -1944,11 +1900,6 @@ function findBrokerForDemand(
     if (eligibleForThisLocation.length > 0) {
       const topBrokers = eligibleForThisLocation.slice(0, 5);
       const alreadyWorkedCount = eligibleForThisLocation.filter(b => brokersAlreadyWorkedThisLocation.has(b.brokerId)).length;
-      console.log(`   🎯 CRÍTICO ${demand.locationName}: ${alreadyWorkedCount}/${eligibleForThisLocation.length} já trabalharam → ${topBrokers.map(b => {
-        const pos = locationQueue.find(q => q.broker_id === b.brokerId)?.queue_position ?? '?';
-        const worked = brokersAlreadyWorkedThisLocation.has(b.brokerId) ? '✓' : '○';
-        return `${b.brokerName}(pos:${pos},${worked})`;
-      }).join(', ')}`);
     }
   } else {
     // Para locais NÃO críticos: priorizar por MENOS EXTERNOS (distribuição balanceada)
@@ -2051,7 +2002,6 @@ function findBrokerForDemand(
       } else {
         // Para DOMINGOS, manter a ordenação FIFO já aplicada - sem shuffle
         sortedQueue = [...eligibleBrokers, ...otherBrokers];
-        console.log(`   🔒 DOMINGO: Shuffle desabilitado para ${demand.locationName} - FIFO preservado`);
       }
     } else {
       sortedQueue = [...eligibleBrokers, ...otherBrokers];
@@ -2060,16 +2010,8 @@ function findBrokerForDemand(
     // Log diagnóstico especial para domingos
     if (isSunday && eligibleBrokers.length > 0) {
       const topBrokers = sortedQueue.filter(b => demand.eligibleBrokerIds.includes(b.brokerId)).slice(0, 4);
-      console.log(`   🗓️ DOMINGO ${demand.locationName}: FIFO prioritário → ${topBrokers.map(b => {
-        const pos = hasValidLocationQueue ? locationQueue!.find(q => q.broker_id === b.brokerId)?.queue_position ?? '?' : '-';
-        return `${b.brokerName}(pos:${pos},ext:${b.externalShiftCount})`;
-      }).join(', ')}`);
     } else if (eligibleBrokers.length > 0) {
       const topBrokers = sortedQueue.filter(b => demand.eligibleBrokerIds.includes(b.brokerId)).slice(0, 3);
-      console.log(`   📊 ${demand.locationName}: prioridade por EXTERNOS → ${topBrokers.map(b => {
-        const pos = hasValidLocationQueue ? locationQueue!.find(q => q.broker_id === b.brokerId)?.queue_position ?? '?' : '-';
-        return `${b.brokerName}(ext:${b.externalShiftCount},locs:${b.externalLocationCount},pos:${pos})`;
-      }).join(', ')}`);
     }
   }
   
@@ -2088,10 +2030,8 @@ function findBrokerForDemand(
     if (reservation && reservation.demandKey === demandKey) {
       const absoluteCheck = checkAbsoluteRules(broker, demand, context, pass);
       if (absoluteCheck.allowed) {
-        console.log(`   🎯 RESERVA USADA: ${broker.brokerName} para ${demand.locationName}`);
         return { broker, reason: `RESERVADO: ${reservation.reason}`, rankedEligibleIds };
       } else {
-        console.error(`   ⚠️ RESERVA NÃO HONRADA: ${broker.brokerName} - ${absoluteCheck.reason}`);
       }
     }
   }
@@ -2183,13 +2123,8 @@ export async function generateWeeklyScheduleWithRetry(
 ): Promise<RetryResult> {
   const weekLabel = `${format(weekStart, "dd/MM")} a ${format(weekEnd, "dd/MM")}`;
   
-  console.log("\n═══════════════════════════════════════════════════════════");
-  console.log(`🔄 INICIANDO GERAÇÃO COM RETRY: ${weekLabel}`);
-  console.log(`   Máximo de tentativas: ${maxAttempts}`);
-  console.log("═══════════════════════════════════════════════════════════");
   
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    console.log(`\n🔄 TENTATIVA ${attempt}/${maxAttempts}...`);
     onAttempt?.(attempt, maxAttempts);
     
     try {
@@ -2203,8 +2138,6 @@ export async function generateWeeklyScheduleWithRetry(
       const validation = validateAllRulesCompliance(weekSchedule, brokers, locations, previousWeeksAssignments);
       
       if (validation.valid) {
-        console.log(`\n✅ SUCESSO na tentativa ${attempt}!`);
-        console.log(`   Escala gerada com ${weekSchedule.length} alocações sem violações`);
         return { 
           assignments: weekSchedule, 
           success: true, 
@@ -2228,11 +2161,9 @@ export async function generateWeeklyScheduleWithRetry(
       );
       
       if (hasInviolableViolations) {
-        console.log(`❌ Tentativa ${attempt}: violações INVIOLÁVEIS detectadas (Regra 4, 6 ou 9)`);
         for (const v of criticalViolations.filter(v => 
           v.rule.includes("REGRA 4") || v.rule.includes("REGRA 6") || v.rule.includes("REGRA 9") || v.rule.includes("Sáb ou Dom")
         )) {
-          console.log(`   ⛔ ${v.rule}: ${v.brokerName} - ${v.details}`);
         }
       } else {
         const allRelaxableViolations = criticalViolations.every(v => 
@@ -2251,7 +2182,6 @@ export async function generateWeeklyScheduleWithRetry(
         );
         
         if (attempt >= 20 && rotationOnlyViolations && criticalViolations.length > 0) {
-          console.log(`\n⚠️ ACEITANDO após ${attempt} tentativas com ${criticalViolations.length} violação(ões) de rotação`);
           
           const warningsOnly = validation.violations.map(v => ({
             ...v,
@@ -2268,11 +2198,8 @@ export async function generateWeeklyScheduleWithRetry(
         }
         
         if (attempt >= 30 && allRelaxableViolations && criticalViolations.length > 0) {
-          console.log(`\n⚠️ ACEITANDO EMERGÊNCIA após ${attempt} tentativas`);
-          console.log(`   ${criticalViolations.length} violação(ões) de regras relaxáveis (8, 10, 1)`);
           
           for (const v of criticalViolations) {
-            console.log(`   ⚠️ ${v.rule}: ${v.brokerName} - ${v.details}`);
           }
           
           const warningsOnly = validation.violations.map(v => ({
@@ -2291,17 +2218,13 @@ export async function generateWeeklyScheduleWithRetry(
       }
       
       const criticalCount = criticalViolations.length;
-      console.log(`❌ Tentativa ${attempt} falhou: ${criticalCount} violação(ões) crítica(s)`);
       
       for (const v of validation.violations.slice(0, 3)) {
-        console.log(`   - ${v.rule}: ${v.brokerName} - ${v.details}`);
       }
       if (validation.violations.length > 3) {
-        console.log(`   ... e mais ${validation.violations.length - 3} violação(ões)`);
       }
       
       if (attempt === maxAttempts) {
-        console.error(`\n❌ FALHA TOTAL após ${maxAttempts} tentativas para ${weekLabel}`);
         logViolations(validation);
         return { 
           assignments: [], 
@@ -2312,7 +2235,6 @@ export async function generateWeeklyScheduleWithRetry(
       }
       
     } catch (error) {
-      console.error(`❌ Erro na tentativa ${attempt}:`, error);
       if (attempt === maxAttempts) {
         return { 
           assignments: [], 
@@ -2369,8 +2291,6 @@ export async function generateMonthlySchedule(
   const monthStart = new Date(year, month - 1, 1);
   const monthEnd = new Date(year, month, 0);
 
-  console.log(`📅 Gerando escalas para ${format(monthStart, "MMMM/yyyy", { locale: ptBR })}`);
-  console.log(`🔄 Sistema de retry ativado: até ${maxRetries} tentativas por semana`);
 
   const { data: brokersData } = await supabase
     .from("brokers")
@@ -2407,26 +2327,18 @@ export async function generateMonthlySchedule(
   let bessaSaturdayQueue: SaturdayQueueItem[] = [];
   
   if (tambauLocation) {
-    console.log(`\n🔄 Sincronizando fila de sábado para ${tambauLocation.name}...`);
     const syncResult = await syncSaturdayQueueForLocation(tambauLocation.id);
-    console.log(`📊 Resultado: ${syncResult.added} adicionados, ${syncResult.deactivated} desativados`);
     
     tambauSaturdayQueue = await getSaturdayQueueForLocation(tambauLocation.id);
-    console.log(`📋 Fila de sábado Tambaú (${tambauSaturdayQueue.length} corretores):`);
     tambauSaturdayQueue.forEach((item, idx) => {
-      console.log(`   ${idx + 1}. ${item.broker_name} (posição: ${item.queue_position}, trabalhados: ${item.times_worked})`);
     });
   }
   
   if (bessaLocation) {
-    console.log(`\n🔄 Sincronizando fila de sábado para ${bessaLocation.name}...`);
     const syncResult = await syncSaturdayQueueForLocation(bessaLocation.id);
-    console.log(`📊 Resultado: ${syncResult.added} adicionados, ${syncResult.deactivated} desativados`);
     
     bessaSaturdayQueue = await getSaturdayQueueForLocation(bessaLocation.id);
-    console.log(`📋 Fila de sábado Bessa (${bessaSaturdayQueue.length} corretores):`);
     bessaSaturdayQueue.forEach((item, idx) => {
-      console.log(`   ${idx + 1}. ${item.broker_name} (posição: ${item.queue_position}, trabalhados: ${item.times_worked})`);
     });
   }
 
@@ -2447,16 +2359,13 @@ export async function generateMonthlySchedule(
     currentMonday = addDays(currentMonday, 7);
   }
 
-  console.log(`📊 ${mondays.length} semanas a gerar (cobrindo ${format(firstWeekStart, "dd/MM")} a ${format(addDays(lastWeekStart, 6), "dd/MM")})`);
 
   const firstMonday = mondays[0];
   const weekStartStr = format(firstMonday, "yyyy-MM-dd");
   
   const previousWeekStats = await getPreviousWeekStatsWithFallback(weekStartStr);
-  console.log(`📊 Estatísticas da semana anterior:`, previousWeekStats.length > 0 ? previousWeekStats : "Nenhuma");
 
   // Carregar filas de rotação
-  console.log("\n🔄 CARREGANDO FILAS DE ROTAÇÃO POR LOCAL...");
   
   const { data: externalLocationsForQueue } = await supabase
     .from("locations")
@@ -2471,10 +2380,8 @@ export async function generateMonthlySchedule(
     const externalLocationIds = (externalLocationsForQueue || []).map(l => l.id);
     if (externalLocationIds.length > 0) {
       locationRotationQueues = await getMultipleLocationRotationQueues(externalLocationIds);
-      console.log(`✅ Filas de rotação carregadas para ${locationRotationQueues.size} locais externos`);
     }
   } catch (error) {
-    console.error("⚠️ Erro ao carregar filas de rotação:", error);
   }
 
   const accumulator: WeeklyAccumulator = {
@@ -2508,9 +2415,7 @@ export async function generateMonthlySchedule(
     for (let d = new Date(weekStart); d <= weekEnd; d = addDays(d, 1)) {
       if (d >= monthStart && d <= monthEnd) daysInMonth++;
     }
-    console.log(`📅 Semana ${format(weekStart, "dd/MM")} - ${format(weekEnd, "dd/MM")}: ${daysInMonth} dias dentro do mês selecionado`);
 
-    console.log(`\n🔄 Gerando semana ${format(weekStart, "dd/MM/yyyy")} a ${format(weekEnd, "dd/MM/yyyy")}`);
 
     const result = await generateWeeklyScheduleWithRetry(
       weekStart,
@@ -2523,7 +2428,6 @@ export async function generateMonthlySchedule(
     );
 
     if (!result.success) {
-      console.error(`\n❌ FALHA na geração da semana ${weekLabel}`);
       return {
         schedules: allWeeklySchedules,
         success: false,
@@ -2610,7 +2514,6 @@ export async function generateMonthlySchedule(
         .filter((v, i, arr) => arr.indexOf(v) === i); // deduplicar
       
       if (tambauSaturdayBrokers.length > 0) {
-        console.log(`   📋 Atualizando fila Tambaú: ${tambauSaturdayBrokers.length} corretores trabalharam no sábado interno`);
         await updateSaturdayQueueAfterAllocation(
           tambauLocation.id,
           tambauSaturdayBrokers,
@@ -2708,7 +2611,6 @@ export async function generateMonthlySchedule(
       .map(a => ({ brokerId: a.broker_id, date: a.assignment_date }));
   }
 
-  console.log(`\n🎉 Total: ${allWeeklySchedules.length} semanas geradas para o mês COM SUCESSO!`);
 
   return {
     schedules: allWeeklySchedules,
@@ -2725,13 +2627,9 @@ async function generateWeeklyScheduleWithAccumulator(
   const assignments: ScheduleAssignment[] = [];
   const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-  console.log("═══════════════════════════════════════════════════════════");
-  console.log(`🚀 GERAÇÃO COM ANÁLISE DE GARGALOS: ${format(weekStart, "dd/MM/yyyy")} a ${format(weekEnd, "dd/MM/yyyy")}`);
-  console.log("═══════════════════════════════════════════════════════════");
 
   const weekNumber = Math.floor((weekStart.getTime() - new Date(2024, 0, 1).getTime()) / (7 * 24 * 60 * 60 * 1000));
   const isEvenWeek = weekNumber % 2 === 0;
-  console.log(`📅 Semana ${isEvenWeek ? "PAR" : "ÍMPAR"} (número ${weekNumber})`);
 
   const [
     { brokerCounts, brokerLastDates, saturdayTotalCounts: dbSaturdayCounts },
@@ -2747,7 +2645,6 @@ async function generateWeeklyScheduleWithAccumulator(
   }
 
   if (!allBrokers || allBrokers.length === 0) {
-    console.error("❌ ERRO: Nenhum corretor ativo encontrado!");
     return [];
   }
 
@@ -2818,8 +2715,6 @@ async function generateWeeklyScheduleWithAccumulator(
         const maxBrokers = Math.max(tambauSatConfig.max_brokers_count || 2, 2); // MÍNIMO 2 corretores
         const prevSaturdayStr = format(subDays(saturdayDate, 7), "yyyy-MM-dd");
         
-        console.log(`\n📋 PRÉ-IDENTIFICANDO TRABALHADORES DE SÁBADO INTERNO:`);
-        console.log(`   Tambaú precisa de ${maxBrokers} corretores no sábado (mínimo 2)`);
         
         // ═══════════════════════════════════════════════════════════
         // CORREÇÃO CRÍTICA: Ordenar candidatos para sábado interno priorizando:
@@ -2846,9 +2741,7 @@ async function generateWeeklyScheduleWithAccumulator(
             return posA - posB;
           });
         
-        console.log(`   📊 Candidatos ordenados por MENOS sábados (FIFO):`);
         for (const cand of sortedCandidates.slice(0, 5)) {
-          console.log(`      ${cand.broker_name}: ${cand.times_worked || 0} sábados, pos ${cand.queue_position}`);
         }
         
         let countIdentified = 0;
@@ -2856,13 +2749,11 @@ async function generateWeeklyScheduleWithAccumulator(
           if (countIdentified >= maxBrokers) break;
           
           saturdayInternalWorkers.add(candidate.broker_id);
-          console.log(`   🏢 ${candidate.broker_name}: reservado para Tambaú sábado (${candidate.times_worked || 0} sábados, pos ${candidate.queue_position})`);
           countIdentified++;
         }
         
         // Se não conseguiu identificar o mínimo de 2, buscar mais (incluindo quem trabalhou semana passada)
         if (countIdentified < 2) {
-          console.log(`   ⚠️ Apenas ${countIdentified} identificados, buscando mais para atingir mínimo 2...`);
           const remaining = [...accumulator.saturdayQueue]
             .filter(q => !saturdayInternalWorkers.has(q.broker_id))
             .sort((a, b) => {
@@ -2877,7 +2768,6 @@ async function generateWeeklyScheduleWithAccumulator(
             if (countIdentified >= 2) break;
             
             saturdayInternalWorkers.add(candidate.broker_id);
-            console.log(`   🏢 ${candidate.broker_name}: adicionado para atingir mínimo`);
             countIdentified++;
           }
         }
@@ -2897,10 +2787,8 @@ async function generateWeeklyScheduleWithAccumulator(
   }
   
   if (workedSaturdayLastWeekSet.size > 0) {
-    console.log(`\n📋 CORRETORES QUE TRABALHARAM SÁBADO NA SEMANA PASSADA:`);
     for (const bId of workedSaturdayLastWeekSet) {
       const bName = allBrokers.find(b => b.id === bId)?.name || bId;
-      console.log(`   🗓️ ${bName}`);
     }
   }
   
@@ -2916,13 +2804,11 @@ async function generateWeeklyScheduleWithAccumulator(
     if (workedSaturdayLastWeekSet.has(broker.id)) {
       // Garantir mínimo de 2 (não reduz para 1 por alternância)
       target = Math.max(target, 2);
-      console.log(`   🎯 TARGET COMPENSATÓRIO: ${broker.name} → target ${target} (trabalhou sábado semana passada)`);
     }
     
     // Corretores de sábado INTERNO desta semana também têm compensação
     if (saturdayInternalWorkers.has(broker.id)) {
       target = Math.max(target, 2);
-      console.log(`   🎯 TARGET COMPENSATÓRIO: ${broker.name} → target ${target} (sábado interno esta semana)`);
     }
     
     externalShiftTargets.set(broker.id, target);
@@ -3053,11 +2939,9 @@ async function generateWeeklyScheduleWithAccumulator(
   });
 
   // Log de exclusões carregadas para diagnóstico
-  console.log(`📋 Exclusões carregadas: ${excludedDates?.length || 0} registros em period_excluded_dates`);
   for (const [locId, dates] of locationExcludedDatesMap.entries()) {
     const locName = [...(externalLocations || []), ...(internalLocationsData || [])].find(l => l.id === locId)?.name || locId;
     for (const [dateStr, entry] of dates.entries()) {
-      console.log(`   🚫 ${locName}: ${dateStr} excluído (${entry.shifts === null ? 'dia inteiro' : entry.shifts.join(', ')})`);
     }
   }
 
@@ -3124,7 +3008,6 @@ async function generateWeeklyScheduleWithAccumulator(
   const internalLocIds = new Set((internalLocationsData || []).map((l: any) => l.id));
 
   // Mapear demandas externas
-  console.log("\n📍 ETAPA 1: MAPEANDO DEMANDAS EXTERNAS...");
 
   // Mapa de exclusões de elegibilidade por corretor
   const eligibilityExclusionMap = new Map<string, {
@@ -3201,7 +3084,6 @@ async function generateWeeklyScheduleWithAccumulator(
 
       // Verificar exclusões (suporte a turno específico)
       if (isDayFullyExcluded(activePeriod.id, dateStr, location.id)) {
-        console.log(`   🚫 EXTERNO ${location.name}: data ${dateStr} excluída inteiramente — pulando`);
         continue;
       }
 
@@ -3224,7 +3106,6 @@ async function generateWeeklyScheduleWithAccumulator(
         continue;
       } else if (periodsWithSpecificConfigs.has(activePeriod.id)) {
         // Período tem whitelist de datas específicas mas esta data não está na lista → pular
-        console.log(`   🚫 EXTERNO ${location.name}: data ${dateStr} não está na whitelist de datas específicas — pulando`);
         continue;
       } else {
         const dayConfig = activePeriod.period_day_configs?.find((dc: any) => dc.weekday === dayOfWeek);
@@ -3327,7 +3208,6 @@ async function generateWeeklyScheduleWithAccumulator(
     }
   }
 
-  console.log(`📋 Total: ${allExternalDemands.length} demandas externas`);
 
   // ═══════════════════════════════════════════════════════════
   // CONSTRUIR MAPA BROKER-CÊNTRICO DE ELEGIBILIDADE
@@ -3397,11 +3277,8 @@ async function generateWeeklyScheduleWithAccumulator(
   // Log de exclusões de elegibilidade
   const brokersWithExclusions = Array.from(eligibilityExclusionMap.values()).filter(e => e.excluded > 0);
   if (brokersWithExclusions.length > 0) {
-    console.log(`\n🔍 ELEGIBILIDADE: ${brokersWithExclusions.length} corretores com exclusões`);
     for (const entry of brokersWithExclusions.sort((a, b) => b.excluded - a.excluded).slice(0, 10)) {
-      console.log(`   ${entry.brokerName}: ${entry.eligible}/${entry.totalDemands} elegível, ${entry.excluded} excluído`);
       for (const [reason, count] of Object.entries(entry.byReason).sort((a, b) => b[1] - a[1])) {
-        console.log(`      → ${reason}: ${count}x`);
       }
     }
   }
@@ -3409,11 +3286,9 @@ async function generateWeeklyScheduleWithAccumulator(
   // Validação pré-geração
   const impossibleDemands = allExternalDemands.filter(d => d.eligibleBrokerIds.length === 0);
   if (impossibleDemands.length > 0) {
-    console.error(`\n🚨 ALERTA: ${impossibleDemands.length} DEMANDAS SEM CORRETORES CONFIGURADOS!`);
   }
 
   const possibleDemands = allExternalDemands.filter(d => d.eligibleBrokerIds.length > 0);
-  console.log(`✅ ${possibleDemands.length} demandas externas possíveis de alocar`);
 
   // Usar filas de rotação
   const locationRotationQueues = accumulator.locationRotationQueues || new Map<string, LocationRotationQueueItem[]>();
@@ -3428,7 +3303,6 @@ async function generateWeeklyScheduleWithAccumulator(
   // ═══════════════════════════════════════════════════════════
   // NOVA ORDENAÇÃO: Sábados/Domingos primeiro, depois por dia sequencial
   // ═══════════════════════════════════════════════════════════
-  console.log("\n📊 ETAPA 4: ORDENANDO POR DIA (Sáb/Dom primeiro, depois Seg→Sex)...");
 
   possibleDemands.sort((a, b) => {
     // ═══════════════════════════════════════════════════════════
@@ -3499,7 +3373,6 @@ async function generateWeeklyScheduleWithAccumulator(
   };
 
   // Passes de alocação
-  console.log("\n🎯 ETAPA 5: ALOCAÇÃO COM PASSES PROGRESSIVOS...");
 
   const bessaBrokersAvailableSaturday = brokerQueue.filter(b => 
     b.internalLocation === "bessa" && b.availableWeekdays.includes("saturday")
@@ -3622,7 +3495,6 @@ async function generateWeeklyScheduleWithAccumulator(
         // ═══════════════════════════════════════════════════════════
         if (demand.dayOfWeek === "saturday") {
           context.saturdayExternalWorkers.add(result.broker.brokerId);
-          console.log(`   📌 ${result.broker.brokerName} marcado para sábado externo → limite 2 externos`);
         }
         
         switch (pass) {
@@ -3641,7 +3513,6 @@ async function generateWeeklyScheduleWithAccumulator(
   // Se alguém está com 0-1 externos e pode receber mais,
   // tentar trocar um 3º externo de quem tem 3 para dar a quem tem 0-1
   // ═══════════════════════════════════════════════════════════
-  console.log("\n⚖️ ETAPA 8.6: REBALANCEAMENTO DE DISTRIBUIÇÃO (2 antes do 3)...");
   
   const unallocatedAfterPasses = possibleDemands.filter(d => 
     !allocatedDemands.has(`${d.locationId}-${d.dateStr}-${d.shift}`)
@@ -3651,11 +3522,8 @@ async function generateWeeklyScheduleWithAccumulator(
   const brokersUnderTwo = context.brokerQueue.filter(b => b.externalShiftCount < 2);
   const brokersWithThree = context.brokerQueue.filter(b => b.externalShiftCount >= 3);
   
-  console.log(`   📊 Corretores com <2 externos: ${brokersUnderTwo.length}`);
-  console.log(`   📊 Corretores com 3 externos: ${brokersWithThree.length}`);
   
   if (brokersUnderTwo.length > 0 && (brokersWithThree.length > 0 || unallocatedAfterPasses.length > 0)) {
-    console.log(`\n   🔄 Tentando rebalancear...`);
     
     let rebalanceCount = 0;
     
@@ -3675,7 +3543,6 @@ async function generateWeeklyScheduleWithAccumulator(
         // Verificar regras absolutas (Regra 4: conflito local externo, Regra 5: mesmo local, etc.)
         const absCheck = checkAbsoluteRules(underBroker, demand, context, 5);
         if (!absCheck.allowed) {
-          console.log(`   ⛔ REBALANCEAMENTO: ${underBroker.brokerName} bloqueado: ${absCheck.reason}`);
           continue;
         }
         
@@ -3683,13 +3550,11 @@ async function generateWeeklyScheduleWithAccumulator(
         allocateDemand(demand, underBroker, context);
         allocatedDemands.add(demandKey);
         rebalanceCount++;
-        console.log(`   ✅ REBALANCEADO: ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${underBroker.brokerName} (agora tem ${underBroker.externalShiftCount} externos)`);
         
         if (underBroker.externalShiftCount >= 2) break; // Chegou a 2
       }
     }
     
-    console.log(`   📊 Rebalanceamento: ${rebalanceCount} alocações adicionais`);
   }
   
   // Verificar distribuição final após rebalanceamento
@@ -3700,17 +3565,10 @@ async function generateWeeklyScheduleWithAccumulator(
     with3: context.brokerQueue.filter(b => b.externalShiftCount >= 3).length,
   };
   
-  console.log(`\n   📊 DISTRIBUIÇÃO APÓS REBALANCEAMENTO:`);
-  console.log(`      0 externos: ${distributionCheck.with0} corretores`);
-  console.log(`      1 externo:  ${distributionCheck.with1} corretores`);
-  console.log(`      2 externos: ${distributionCheck.with2} corretores`);
-  console.log(`      3+ externos: ${distributionCheck.with3} corretores`);
   
   // Listar quem está com <2 para diagnóstico
   if (distributionCheck.with0 + distributionCheck.with1 > 0) {
-    console.log(`\n   ⚠️ Corretores com menos de 2 externos:`);
     for (const broker of context.brokerQueue.filter(b => b.externalShiftCount < 2)) {
-      console.log(`      - ${broker.brokerName}: ${broker.externalShiftCount} externos (${broker.externalLocationCount} locais configurados)`);
     }
   }
 
@@ -3734,7 +3592,6 @@ async function generateWeeklyScheduleWithAccumulator(
     });
   
   if (brokersStillUnderTarget.length > 0 && unallocatedAfterRebalance.length > 0) {
-    console.log(`\n🚀 ETAPA 8.7: RESGATE BROKER-FIRST — ${brokersStillUnderTarget.length} corretores sub-alocados, ${unallocatedAfterRebalance.length} demandas disponíveis`);
     
     let rescueCount = 0;
     
@@ -3762,14 +3619,12 @@ async function generateWeeklyScheduleWithAccumulator(
         // Verificar regras invioláveis (com Regra 8 relaxada para <2 externos)
         const check = checkTrulyInviolableRulesWithRelaxation(underBroker, demand, context, underBroker.externalShiftCount < 2);
         if (!check.allowed) {
-          console.log(`   ⛔ RESGATE: ${underBroker.brokerName} bloqueado para ${demand.locationName} ${demand.dateStr} ${demand.shift}: ${check.reason}`);
           continue;
         }
         
         // Verificar regras absolutas com pass alto para relaxar o máximo possível
         const absCheck = checkAbsoluteRules(underBroker, demand, context, 5);
         if (!absCheck.allowed) {
-          console.log(`   ⛔ RESGATE ABS: ${underBroker.brokerName} bloqueado: ${absCheck.reason}`);
           continue;
         }
         
@@ -3777,14 +3632,11 @@ async function generateWeeklyScheduleWithAccumulator(
         allocateDemand(demand, underBroker, context);
         allocatedDemands.add(demandKey);
         rescueCount++;
-        console.log(`   ✅ RESGATE: ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${underBroker.brokerName} (agora tem ${underBroker.externalShiftCount} externos, escassez: ${demand.eligibleBrokerIds.length} elegíveis)`);
       }
     }
     
     if (rescueCount > 0) {
-      console.log(`   📊 Resgate broker-first: ${rescueCount} alocações adicionais`);
     } else {
-      console.log(`   📊 Resgate broker-first: nenhuma alocação possível`);
       // Log detalhado de por que não foi possível
       for (const underBroker of brokersStillUnderTarget.slice(0, 5)) {
         if (underBroker.externalShiftCount >= underBroker.targetExternals) continue;
@@ -3793,9 +3645,7 @@ async function generateWeeklyScheduleWithAccumulator(
           d.eligibleBrokerIds.includes(underBroker.brokerId)
         );
         if (eligibleDemands.length === 0) {
-          console.log(`   📋 ${underBroker.brokerName}: NENHUMA demanda não-alocada onde é elegível`);
         } else {
-          console.log(`   📋 ${underBroker.brokerName}: ${eligibleDemands.length} demandas não-alocadas elegíveis mas bloqueado por regras`);
         }
       }
     }
@@ -3810,13 +3660,10 @@ async function generateWeeklyScheduleWithAccumulator(
   // ETAPA 8.8.1: REBALANCEAMENTO ATIVO POR SWAP (Chain Swap)
   // Identifica corretores com 3+ externos e tenta trocar com quem tem <2
   // ═══════════════════════════════════════════════════════════
-  console.log("\n🔄 ETAPA 8.8.1: REBALANCEAMENTO ATIVO POR SWAP...");
   
   const overloadedBrokers = context.brokerQueue.filter(b => b.externalShiftCount >= 3);
   const underloadedBrokers = context.brokerQueue.filter(b => b.externalShiftCount < 2);
   
-  console.log(`   📊 Corretores sobrecarregados (3+): ${overloadedBrokers.length}`);
-  console.log(`   📊 Corretores sub-alocados (<2): ${underloadedBrokers.length}`);
   
   let swapCount = 0;
   
@@ -3854,7 +3701,6 @@ async function generateWeeklyScheduleWithAccumulator(
           // Verificar regras absolutas (Regra 4, 5, construtora, etc.)
           const absCheck = checkAbsoluteRules(underBroker, demandForCheck, context, 5);
           if (!absCheck.allowed) {
-            console.log(`   ⛔ CHAIN SWAP: ${underBroker.brokerName} bloqueado: ${absCheck.reason}`);
             continue;
           }
           
@@ -3875,14 +3721,12 @@ async function generateWeeklyScheduleWithAccumulator(
           allocateDemand(demandForCheck, underBroker, context);
           
           swapCount++;
-          console.log(`   ✅ SWAP: ${demandForCheck.locationName} ${demandForCheck.dateStr} ${demandForCheck.shift}: ${overBroker.brokerName} (${overBroker.externalShiftCount + 1}→${overBroker.externalShiftCount}) → ${underBroker.brokerName} (${underBroker.externalShiftCount - 1}→${underBroker.externalShiftCount})`);
           break; // Move to next assignment of overloaded broker
         }
       }
     }
   }
   
-  console.log(`   📊 Chain Swap: ${swapCount} trocas realizadas`);
   
   // Log final distribution after swap
   const postSwapDist = {
@@ -3891,20 +3735,13 @@ async function generateWeeklyScheduleWithAccumulator(
     with2: context.brokerQueue.filter(b => b.externalShiftCount === 2).length,
     with3: context.brokerQueue.filter(b => b.externalShiftCount >= 3).length,
   };
-  console.log(`\n   📊 DISTRIBUIÇÃO APÓS CHAIN SWAP:`);
-  console.log(`      0 externos: ${postSwapDist.with0} corretores`);
-  console.log(`      1 externo:  ${postSwapDist.with1} corretores`);
-  console.log(`      2 externos: ${postSwapDist.with2} corretores`);
-  console.log(`      3+ externos: ${postSwapDist.with3} corretores`);
   
   if (postSwapDist.with0 + postSwapDist.with1 > 0 && postSwapDist.with3 > 0) {
-    console.log(`\n   ⚠️ ALERTA: Desequilíbrio residual - ${postSwapDist.with3} corretor(es) com 3+ enquanto ${postSwapDist.with0 + postSwapDist.with1} têm <2`);
   }
   
   // WARNING: Listar Saturday internal workers com 3+ externos (compensação ativada)
   for (const broker of context.brokerQueue) {
     if (context.saturdayInternalWorkers?.has(broker.brokerId) && broker.externalShiftCount >= 3) {
-      console.log(`   ⚠️ WARNING: ${broker.brokerName} recebeu ${broker.externalShiftCount} externos (compensação por sábado interno)`);
     }
   }
   
@@ -3912,21 +3749,17 @@ async function generateWeeklyScheduleWithAccumulator(
   // ETAPA 8.9: ALOCAÇÃO DE PLANTÕES INTERNOS (SÁBADO)
   // Corretores pré-identificados em saturdayInternalWorkers
   // ═══════════════════════════════════════════════════════════
-  console.log("\n🏢 ETAPA 8.9: ALOCANDO PLANTÕES INTERNOS DE SÁBADO...");
   
   if (saturdayDate && internalLocationsData && internalLocationsData.length > 0) {
     const saturdayDateStr = format(saturdayDate, "yyyy-MM-dd");
     
     // DEBUG: Mostrar estado atual das filas de sábado
-    console.log(`   📋 Fila Tambaú: ${accumulator.saturdayQueue.length} corretores`);
-    console.log(`   📋 Fila Bessa: ${accumulator.bessaSaturdayQueue.length} corretores`);
     
     for (const internalLocation of internalLocationsData) {
       const locationName = internalLocation.name?.toLowerCase() || "";
       const isTambau = locationName.includes("tambaú") || locationName.includes("tambau");
       const isBessa = locationName.includes("bessa");
       
-      console.log(`\n   🏢 Processando ${internalLocation.name} (isTambau=${isTambau}, isBessa=${isBessa})...`);
       
       // Encontrar período ativo
       const activePeriod = internalLocation.location_periods?.find(
@@ -3935,13 +3768,11 @@ async function generateWeeklyScheduleWithAccumulator(
       );
       
       if (!activePeriod) {
-        console.log(`   ❌ Nenhum período ativo para ${saturdayDateStr}`);
         continue;
       }
       
       // ── VERIFICAR DATAS EXCLUÍDAS (internos sábado) ──────────────
       if (isDayFullyExcluded(activePeriod.id, saturdayDateStr, internalLocation.id)) {
-        console.log(`   🚫 ${internalLocation.name}: data ${saturdayDateStr} excluída inteiramente — pulando`);
         continue;
       }
 
@@ -3951,7 +3782,6 @@ async function generateWeeklyScheduleWithAccumulator(
       );
       
       if (!saturdayConfig) {
-        console.log(`   ❌ Nenhuma configuração de sábado encontrada`);
         continue;
       }
       
@@ -3969,18 +3799,14 @@ async function generateWeeklyScheduleWithAccumulator(
       let hasAfternoon = saturdayConfig.has_afternoon !== false;
       if (isShiftExcluded(activePeriod.id, saturdayDateStr, "morning", internalLocation.id)) {
         hasMorning = false;
-        console.log(`   🚫 ${internalLocation.name}: turno manhã excluído em ${saturdayDateStr}`);
       }
       if (isShiftExcluded(activePeriod.id, saturdayDateStr, "afternoon", internalLocation.id)) {
         hasAfternoon = false;
-        console.log(`   🚫 ${internalLocation.name}: turno tarde excluído em ${saturdayDateStr}`);
       }
       if (!hasMorning && !hasAfternoon) {
-        console.log(`   🚫 ${internalLocation.name}: ambos os turnos excluídos em ${saturdayDateStr} — pulando`);
         continue;
       }
       
-      console.log(`   📊 Config: ${isTambau ? 'TAMBAÚ' : 'BESSA'} min=${minBrokers}, max=${maxBrokers}, hasMorning=${hasMorning}, hasAfternoon=${hasAfternoon}`);
       
       // Corretores já alocados neste local neste dia
       const alreadyAllocated = assignments.filter(
@@ -3998,12 +3824,9 @@ async function generateWeeklyScheduleWithAccumulator(
       // ═══════════════════════════════════════════════════════════
       const isExternalLocation = (locId: string) => !internalLocIds.has(locId);
       
-      console.log(`   👥 Corretores já alocados neste local: ${alreadyAllocated.length}`);
-      console.log(`   👥 Corretores configurados para este local: ${locationBrokerIds.size}`);
       
       // Selecionar corretores da fila
       const queueToUse = isTambau ? accumulator.saturdayQueue : accumulator.bessaSaturdayQueue;
-      console.log(`   📋 Fila selecionada: ${queueToUse.length} corretores`);
       
       // Função para verificar elegibilidade
       const isEligibleForSaturdayInternal = (brokerId: string): { eligible: boolean; reason?: string } => {
@@ -4052,12 +3875,10 @@ async function generateWeeklyScheduleWithAccumulator(
       const eligibleFromQueue = queueToUse.filter(queueItem => {
         const result = isEligibleForSaturdayInternal(queueItem.broker_id);
         if (!result.eligible) {
-          console.log(`   ⚠️ ${queueItem.broker_name}: bloqueado (${result.reason})`);
         }
         return result.eligible;
       });
       
-      console.log(`   ✅ Elegíveis da fila: ${eligibleFromQueue.length}/${queueToUse.length}`);
       
       // ═══════════════════════════════════════════════════════════
       // CORREÇÃO BALANCEAMENTO DE SÁBADOS: Ordenar por MENOS sábados trabalhados
@@ -4073,16 +3894,13 @@ async function generateWeeklyScheduleWithAccumulator(
         return (a.queue_position || 999) - (b.queue_position || 999);
       });
       
-      console.log(`   📋 Ordenação por sábados trabalhados:`);
       for (const item of sortedEligible.slice(0, 5)) {
-        console.log(`      ${item.broker_name}: ${item.times_worked || 0} sábados, pos ${item.queue_position}`);
       }
       
       // CORREÇÃO: Se a fila não tem corretores suficientes, buscar do pool geral
       let brokersToAllocate = sortedEligible.slice(0, maxBrokers);
       
       if (brokersToAllocate.length < maxBrokers) {
-        console.log(`   ⚠️ Fila tem apenas ${brokersToAllocate.length}/${maxBrokers} - buscando corretores adicionais do pool geral...`);
         
         const alreadySelectedIds = new Set(brokersToAllocate.map(q => q.broker_id));
         
@@ -4098,7 +3916,6 @@ async function generateWeeklyScheduleWithAccumulator(
             // Deve passar no teste de elegibilidade
             const eligibilityResult = isEligibleForSaturdayInternal(broker.brokerId);
             if (!eligibilityResult.eligible) {
-              console.log(`   ⚠️ ${broker.brokerName} (pool): bloqueado (${eligibilityResult.reason})`);
               return false;
             }
             return true;
@@ -4112,7 +3929,6 @@ async function generateWeeklyScheduleWithAccumulator(
             return a.recentSaturdayTotalCount - b.recentSaturdayTotalCount;
           });
         
-        console.log(`   🔍 Candidatos do pool geral: ${additionalBrokers.length}`);
         
         // Adicionar corretores adicionais até completar maxBrokers
         for (const broker of additionalBrokers) {
@@ -4124,11 +3940,9 @@ async function generateWeeklyScheduleWithAccumulator(
             times_worked: 0,
             last_saturday_date: null
           } as SaturdayQueueItem);
-          console.log(`   ➕ ${broker.brokerName}: adicionado do pool geral`);
         }
       }
       
-      console.log(`   📊 Total a alocar: ${brokersToAllocate.length}/${maxBrokers}`);
       
       for (const queueItem of brokersToAllocate) {
         if (hasMorning) {
@@ -4141,7 +3955,6 @@ async function generateWeeklyScheduleWithAccumulator(
             end_time: saturdayConfig.morning_end || "12:00"
           };
           assignments.push(morningAssignment);
-          console.log(`   ✅ ${queueItem.broker_name} → ${internalLocation.name} sábado MANHÃ`);
         }
         
         if (hasAfternoon) {
@@ -4154,7 +3967,6 @@ async function generateWeeklyScheduleWithAccumulator(
             end_time: saturdayConfig.afternoon_end || "18:00"
           };
           assignments.push(afternoonAssignment);
-          console.log(`   ✅ ${queueItem.broker_name} → ${internalLocation.name} sábado TARDE`);
         }
         
         // ═══════════════════════════════════════════════════════════
@@ -4177,21 +3989,16 @@ async function generateWeeklyScheduleWithAccumulator(
             q.queue_position = idx + 1;
           });
           
-          console.log(`   🔄 FIFO Sábado: ${queueItem.broker_name} → posição ${queueToUse.length} (${item.times_worked} sábados)`);
         }
       }
       
       // Verificar se atingiu o mínimo necessário
       if (brokersToAllocate.length < minBrokers) {
-        console.log(`   🚨 ${internalLocation.name}: CRÍTICO - apenas ${brokersToAllocate.length}/${minBrokers} (MÍNIMO NÃO ATINGIDO!)`);
       } else if (brokersToAllocate.length < maxBrokers) {
-        console.log(`   ⚠️ ${internalLocation.name}: ${brokersToAllocate.length}/${maxBrokers} corretores (abaixo do máximo, mas mínimo ${minBrokers} OK)`);
       } else {
-        console.log(`   ✅ ${internalLocation.name}: ${brokersToAllocate.length}/${maxBrokers} corretores alocados com sucesso`);
       }
     }
   } else {
-    console.log(`   ❌ Sem sábado na semana ou sem locais internos (saturdayDate=${saturdayDate}, internalLocations=${internalLocationsData?.length || 0})`);
   }
 
   // ETAPA 9: Último recurso
@@ -4201,7 +4008,6 @@ async function generateWeeklyScheduleWithAccumulator(
   });
   
   if (preLastResortUnallocated.length > 0) {
-    console.log(`\n🚨 ETAPA 9: ${preLastResortUnallocated.length} demandas para alocação de emergência`);
     
     // ═══════════════════════════════════════════════════════════
     // GATE GLOBAL: Verificar se ALGUM corretor ainda pode chegar a 2
@@ -4214,15 +4020,10 @@ async function generateWeeklyScheduleWithAccumulator(
     const globalGateCheck = canAnyoneStillReachTwo(stillPendingDemands, context);
     
     if (globalGateCheck.canReach) {
-      console.log(`   🚫 GATE GLOBAL ATIVO: ${globalGateCheck.brokersUnderTwo.length} corretor(es) ainda pode(m) receber para chegar a 2:`);
-      console.log(`      ${globalGateCheck.brokersUnderTwo.join(', ')}`);
-      console.log(`   → NINGUÉM receberá 3º externo enquanto houver corretor elegível com <2`);
     } else {
-      console.log(`   ✅ GATE GLOBAL LIBERADO: todos os corretores elegíveis já têm 2+ ou estão bloqueados`);
     }
     
     // PASSO 1: Primeiro, tentar alocar para quem tem menos de 2 externos
-    console.log(`\n   📍 PASSO 1: Alocar para corretores com <2 externos`);
     for (const demand of preLastResortUnallocated) {
       const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
       if (allocatedDemands.has(demandKey)) continue;
@@ -4250,13 +4051,11 @@ async function generateWeeklyScheduleWithAccumulator(
         // Verificar regras absolutas (Regra 4, 5, etc.)
         const absCheck = checkAbsoluteRules(broker, demand, context, 5);
         if (!absCheck.allowed) {
-          console.log(`   ⛔ ETAPA 9 PASSO 1: ${broker.brokerName} bloqueado para ${demand.locationName} ${demand.dateStr} ${demand.shift}: ${absCheck.reason}`);
           continue;
         }
         
         allocateDemand(demand, broker, context);
         allocatedDemands.add(demandKey);
-        console.log(`   ✅ ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (agora tem ${broker.externalShiftCount} externos)`);
         break;
       }
     }
@@ -4271,8 +4070,6 @@ async function generateWeeklyScheduleWithAccumulator(
       const gateCheckAfterPass1 = canAnyoneStillReachTwo(stillPendingAfterPass1, context);
       
       if (gateCheckAfterPass1.canReach) {
-        console.log(`\n   🚫 GATE GLOBAL AINDA ATIVO: ${gateCheckAfterPass1.brokersUnderTwo.join(', ')} ainda podem receber`);
-        console.log(`   → Tentando alocar para eles primeiro antes de permitir 3º externo`);
         
         // Última tentativa de alocar para quem tem <2 (relaxando Regra 8 se necessário)
         for (const demand of stillPendingAfterPass1) {
@@ -4295,7 +4092,6 @@ async function generateWeeklyScheduleWithAccumulator(
               pass: 9, 
               reason: `REGRA 8 RELAXADA para ${broker.brokerName} atingir 2 externos` 
             });
-            console.log(`   ⚠️ ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (Regra 8 relaxada, agora tem ${broker.externalShiftCount})`);
             break;
           }
         }
@@ -4315,7 +4111,6 @@ async function generateWeeklyScheduleWithAccumulator(
         // ANTES de liberar gate geral
         // ═══════════════════════════════════════════════════════════
         if (finalGateCheck.canReach) {
-          console.log(`\n   🔄 COMPENSAÇÃO DINÂMICA: Tentando alocar pendentes via corretores com compensação...`);
           for (const demand of stillPendingFinal) {
             const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
             if (allocatedDemands.has(demandKey)) continue;
@@ -4341,7 +4136,6 @@ async function generateWeeklyScheduleWithAccumulator(
                 pass: 9, 
                 reason: `COMPENSAÇÃO DINÂMICA: ${broker.brokerName} (trabalhou sábado, Regra 8 relaxada)` 
               });
-              console.log(`   ⚠️ COMPENSAÇÃO: ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (agora tem ${broker.externalShiftCount})`);
               break;
             }
           }
@@ -4356,7 +4150,6 @@ async function generateWeeklyScheduleWithAccumulator(
           const gateAfterCompensation = canAnyoneStillReachTwo(stillPendingAfterCompensation, context);
           
           if (!gateAfterCompensation.canReach) {
-            console.log(`\n   ✅ GATE GLOBAL LIBERADO: permitindo 3º externo para demandas restantes`);
             
             // PASSO 3: Permitir 3º externo
             for (const demand of stillPendingAfterCompensation) {
@@ -4394,7 +4187,6 @@ async function generateWeeklyScheduleWithAccumulator(
                 if (!broker) continue;
                 
                 if (broker.externalShiftCount >= MAX_EXTERNAL_SHIFTS_HARD_CAP) {
-                  console.log(`   ⛔ ${broker.brokerName}: HARD CAP (${broker.externalShiftCount} externos) - BLOQUEADO`);
                   continue;
                 }
                 
@@ -4411,7 +4203,6 @@ async function generateWeeklyScheduleWithAccumulator(
                     pass: 9, 
                     reason: `3º EXTERNO: ${broker.brokerName} (gate global liberado${broker.workedSaturdayLastWeek ? ', compensação sábado' : ''})` 
                   });
-                  console.log(`   🚨 ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (3º externo, gate liberado)`);
                 }
                 break;
               }
@@ -4422,8 +4213,6 @@ async function generateWeeklyScheduleWithAccumulator(
             // Tentativa real de alocação: se nenhum under-two consegue pegar
             // nenhuma das demandas restantes, forçar liberação do gate
             // ═══════════════════════════════════════════════════════════
-            console.log(`\n   ⚠️ GATE ATIVO: ${gateAfterCompensation.brokersUnderTwo.join(', ')} supostamente podem receber`);
-            console.log(`      Verificando elegibilidade REAL contra ${stillPendingAfterCompensation.length} demandas pendentes...`);
             
             let anyUnderTwoAllocated = false;
             
@@ -4450,7 +4239,6 @@ async function generateWeeklyScheduleWithAccumulator(
                   pass: 9, 
                   reason: `GATE FORÇADO: ${broker.brokerName} (under-two, Regra 8 relaxada)` 
                 });
-                console.log(`   ✅ GATE FORÇADO: ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName}`);
                 break;
               }
             }
@@ -4462,8 +4250,6 @@ async function generateWeeklyScheduleWithAccumulator(
             
             if (stillPendingAfterForce.length > 0) {
               // FORÇAR LIBERAÇÃO DO GATE — os under-two não conseguem pegar estas demandas
-              console.log(`\n   🔓 GATE FORÇADO LIBERADO: ${stillPendingAfterForce.length} demandas restantes — under-two não conseguem pegá-las`);
-              console.log(`   → Permitindo 3º externo para corretores com capacidade`);
               
               for (const demand of stillPendingAfterForce) {
                 const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
@@ -4512,7 +4298,6 @@ async function generateWeeklyScheduleWithAccumulator(
                       reason: `3º EXTERNO (GATE FORÇADO): ${broker.brokerName}${broker.workedSaturdayLastWeek ? ' (compensação sábado)' : ''}` 
                     });
                   }
-                  console.log(`   🚨 ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (gate forçado, ${broker.externalShiftCount} ext)`);
                   break;
                 }
               }
@@ -4522,9 +4307,7 @@ async function generateWeeklyScheduleWithAccumulator(
                 !allocatedDemands.has(`${d.locationId}-${d.dateStr}-${d.shift}`)
               );
               if (trulyImpossible.length > 0) {
-                console.log(`\n   ❌ ${trulyImpossible.length} demandas IMPOSSÍVEIS mesmo após gate forçado:`);
                 for (const demand of trulyImpossible) {
-                  console.log(`      🔍 ${demand.locationName} ${demand.dateStr} ${demand.shift}`);
                   for (const bId of demand.eligibleBrokerIds) {
                     const broker = context.brokerQueue.find(b => b.brokerId === bId);
                     if (!broker) continue;
@@ -4532,7 +4315,6 @@ async function generateWeeklyScheduleWithAccumulator(
                     if (broker.externalShiftCount >= MAX_EXTERNAL_SHIFTS_HARD_CAP) reasons.push(`HARD CAP (${broker.externalShiftCount})`);
                     const invCheck = checkTrulyInviolableRulesWithRelaxation(broker, demand, context, true);
                     if (!invCheck.allowed) reasons.push(invCheck.reason);
-                    console.log(`         - ${broker.brokerName} (${broker.externalShiftCount} ext): ${reasons.join('; ') || 'desconhecido'}`);
                   }
                 }
               }
@@ -4554,7 +4336,6 @@ async function generateWeeklyScheduleWithAccumulator(
   );
 
   if (preEmergencyUnallocated.length > 0) {
-    console.log(`\n🚑 ETAPA 8.11: PASSE FINAL CONSERVADOR - ${preEmergencyUnallocated.length} demandas externas ainda pendentes`);
     
     for (const demand of preEmergencyUnallocated) {
       const demandKey = `${demand.locationId}-${demand.dateStr}-${demand.shift}`;
@@ -4584,14 +4365,12 @@ async function generateWeeklyScheduleWithAccumulator(
             pass: 10,
             reason: `PASSE FINAL: ${broker.brokerName} (regras de consecutivos/gate relaxadas)`
           });
-          console.log(`   🚑 ${demand.locationName} ${demand.dateStr} ${demand.shift} → ${broker.brokerName} (passe final)`);
           allocated = true;
           break;
         }
       }
       
       if (!allocated) {
-        console.log(`   ❌ ${demand.locationName} ${demand.dateStr} ${demand.shift}: IMPOSSÍVEL alocar mesmo com relaxamento`);
       }
     }
   }
@@ -4607,7 +4386,6 @@ async function generateWeeklyScheduleWithAccumulator(
   );
 
   if (postFinalUnallocated.length > 0 && saturdayDate) {
-    console.log(`\n🔥 ETAPA 8.11b: SACRIFÍCIO DE SÁBADO INTERNO — ${postFinalUnallocated.length} demandas externas pendentes`);
     const saturdayDateStr = format(saturdayDate, "yyyy-MM-dd");
     
     for (const demand of postFinalUnallocated) {
@@ -4639,7 +4417,6 @@ async function generateWeeklyScheduleWithAccumulator(
         );
         
         if (otherBrokersAtSameInternal.length < 1) {
-          console.log(`   ⚠️ ${broker.brokerName}: não pode sacrificar — seria o último no sábado interno`);
           continue;
         }
         
@@ -4667,8 +4444,6 @@ async function generateWeeklyScheduleWithAccumulator(
           reason: `SACRIFÍCIO INTERNO: ${broker.brokerName} removido do sábado interno para cobrir externo`
         });
         
-        console.log(`   🔥 SACRIFÍCIO: ${broker.brokerName} removido do sábado interno → ${demand.locationName} ${demand.dateStr} ${demand.shift}`);
-        console.log(`   ⚠️ WARNING: INTERNO_COBERTURA_REDUZIDA no sábado para local ${sacrificedLocation}`);
         break;
       }
     }
@@ -4678,9 +4453,7 @@ async function generateWeeklyScheduleWithAccumulator(
       !allocatedDemands.has(`${d.locationId}-${d.dateStr}-${d.shift}`)
     );
     if (trulyFinal.length > 0) {
-      console.log(`\n   ❌ DIAGNÓSTICO FINAL: ${trulyFinal.length} demandas IMPOSSÍVEIS após todos os esforços:`);
       for (const demand of trulyFinal) {
-        console.log(`      🔍 ${demand.locationName} ${demand.dateStr} ${demand.shift}`);
         const top3 = demand.eligibleBrokerIds.slice(0, 3);
         for (const bId of top3) {
           const broker = context.brokerQueue.find(b => b.brokerId === bId);
@@ -4690,7 +4463,6 @@ async function generateWeeklyScheduleWithAccumulator(
           if (!broker.availableWeekdays.includes(demand.dayOfWeek)) reasons.push(`Dia indisponível`);
           const invCheck = checkTrulyInviolableRulesWithRelaxation(broker, demand, context, true);
           if (!invCheck.allowed) reasons.push(invCheck.reason);
-          console.log(`         - ${broker.brokerName} (${broker.externalShiftCount} ext): ${reasons.join('; ') || 'desconhecido'}`);
         }
       }
     }
@@ -4702,21 +4474,17 @@ async function generateWeeklyScheduleWithAccumulator(
   // internos de segunda a sexta: se alguém ficou 2 ou mais plantões acima de um
   // colega que poderia assumir um deles, o plantão é transferido (direto ou em ponte).
   // ═══════════════════════════════════════════════════════════
-  console.log("\n⚖️ ETAPA 8.12: EQUILÍBRIO FINAL DOS EXTERNOS...");
   const equityMoves = rebalanceExternalEquity(context, possibleDemands, bessaBrokersAvailableSaturday);
   for (const move of equityMoves) {
     const fromName = context.brokerQueue.find(b => b.brokerId === move.from)?.brokerName || move.from;
     const toName = context.brokerQueue.find(b => b.brokerId === move.to)?.brokerName || move.to;
-    console.log(`   ✅ ${move.demand.locationName} ${move.demand.dateStr} ${move.demand.shift}: ${fromName} → ${toName} (troca ${move.kind})`);
   }
-  console.log(`   📊 Equilíbrio final: ${equityMoves.length} transferência(s)`);
 
   // ═══════════════════════════════════════════════════════════
   // ETAPA 8.10: ALOCAÇÃO DE PLANTÕES INTERNOS (SEGUNDA A SEXTA)
   // EXECUTADA APÓS finalizar TODOS os externos para não interferir
   // Regra: interno pode coexistir com externo no MESMO dia se em TURNOS diferentes
   // ═══════════════════════════════════════════════════════════
-  console.log("\n🏢 ETAPA 8.10: ALOCANDO PLANTÕES INTERNOS DE SEGUNDA A SEXTA...");
   
   const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
   const weekdaysMonToFri = ["monday", "tuesday", "wednesday", "thursday", "friday"];
@@ -4740,12 +4508,10 @@ async function generateWeeklyScheduleWithAccumulator(
   if (internalLocationsData && internalLocationsData.length > 0) {
     for (const internalLocation of internalLocationsData) {
       const locationName = internalLocation.name || "Local Interno";
-      console.log(`\n   📍 Processando ${locationName}...`);
       
       // Corretores configurados para este local interno
       const locationBrokers = (internalLocation.location_brokers || []).filter((lb: any) => activeBrokerIdsSet.has(lb.broker_id));
       if (locationBrokers.length === 0) {
-        console.log(`   ⚠️ ${locationName}: sem corretores configurados`);
         continue;
       }
       
@@ -4773,7 +4539,6 @@ async function generateWeeklyScheduleWithAccumulator(
         
         // ── VERIFICAR DATAS EXCLUÍDAS (internos seg-sex) ─────────────
         if (isDayFullyExcluded(activePeriod.id, dateStr, internalLocation.id)) {
-          console.log(`   🚫 ${locationName}: data ${dateStr} excluída inteiramente — pulando`);
           continue;
         }
 
@@ -4789,11 +4554,9 @@ async function generateWeeklyScheduleWithAccumulator(
         let hasAfternoon = dayConfig.has_afternoon === true;
         if (isShiftExcluded(activePeriod.id, dateStr, "morning", internalLocation.id)) {
           hasMorning = false;
-          console.log(`   🚫 ${locationName}: turno manhã excluído em ${dateStr}`);
         }
         if (isShiftExcluded(activePeriod.id, dateStr, "afternoon", internalLocation.id)) {
           hasAfternoon = false;
-          console.log(`   🚫 ${locationName}: turno tarde excluído em ${dateStr}`);
         }
         
         if (!hasMorning && !hasAfternoon) continue;
@@ -4824,9 +4587,7 @@ async function generateWeeklyScheduleWithAccumulator(
                 end_time: dayConfig.morning_end || "12:00"
               };
               assignments.push(morningAssignment);
-              console.log(`   ✅ ${broker.brokerName} → ${locationName} ${weekdayName} MANHÃ`);
             } else if (hasConflictMorning) {
-              console.log(`   ⏭️ ${broker.brokerName} ${weekdayName} manhã: já tem alocação neste turno`);
             }
           }
           
@@ -4849,9 +4610,7 @@ async function generateWeeklyScheduleWithAccumulator(
                 end_time: dayConfig.afternoon_end || "18:00"
               };
               assignments.push(afternoonAssignment);
-              console.log(`   ✅ ${broker.brokerName} → ${locationName} ${weekdayName} TARDE`);
             } else if (hasConflictAfternoon) {
-              console.log(`   ⏭️ ${broker.brokerName} ${weekdayName} tarde: já tem alocação neste turno`);
             }
           }
         }
@@ -4859,7 +4618,6 @@ async function generateWeeklyScheduleWithAccumulator(
     }
   }
   
-  console.log(`\n   📊 Total de alocações após internos seg-sex: ${assignments.length}`);
 
   // Relatório de qualidade
   const finalUnallocated = possibleDemands.filter(d => 
@@ -4895,19 +4653,9 @@ async function generateWeeklyScheduleWithAccumulator(
     }
   }
 
-  console.log("\n═══════════════════════════════════════════════════════════");
-  console.log("📊 RELATÓRIO DE QUALIDADE DA GERAÇÃO");
-  console.log("═══════════════════════════════════════════════════════════");
-  console.log(`📋 Total de demandas externas: ${possibleDemands.length}`);
-  console.log(`✅ Pass 1-5: ${allocatedPass1 + allocatedPass2 + allocatedPass3 + allocatedPass4 + allocatedPass5}`);
-  console.log(`🔄 De-consecutivização: ${deConsecutiveResult.swapsSuccessful} swaps`);
-  console.log(`⚠️ Regras relaxadas: ${relaxedAllocations.length}`);
-  console.log(`❌ Não alocadas: ${finalUnallocated.length}`);
 
   if (relaxedAllocations.length > 0) {
-    console.log(`\n📋 Alocações com regras relaxadas:`);
     for (const ra of relaxedAllocations.slice(0, 10)) {
-      console.log(`   - ${ra.demand}: ${ra.reason}`);
     }
   }
 
@@ -4952,17 +4700,10 @@ async function generateWeeklyScheduleWithAccumulator(
   
   // Log diagnóstico para corretores subalocados
   if (brokerDiagnostics.length > 0) {
-    console.log(`\n═══════════════════════════════════════════════════════════`);
-    console.log(`🔬 DIAGNÓSTICO FORENSE: ${brokerDiagnostics.length} corretores com <2 externos`);
-    console.log(`═══════════════════════════════════════════════════════════`);
     
     for (const diag of brokerDiagnostics) {
-      console.log(`\n   📋 ${diag.brokerName}: ${diag.finalExternalCount}/${diag.targetExternals} externos`);
-      console.log(`      Oportunidades analisadas: ${diag.totalOpportunities}`);
       if (Object.keys(diag.rejectionsByRule).length > 0) {
-        console.log(`      Rejeições por regra:`);
         for (const [rule, count] of Object.entries(diag.rejectionsByRule).sort((a, b) => b[1] - a[1])) {
-          console.log(`         ${rule}: ${count}x`);
         }
       }
     }
@@ -5028,36 +4769,23 @@ async function generateWeeklyScheduleWithAccumulator(
     subAllocatedForensics.push(forensic);
     
     // Log forense detalhado
-    console.log(`\n   🔬 FORENSE ${broker.brokerName}: ${broker.externalShiftCount}/${broker.targetExternals} externos`);
-    console.log(`      📊 Demandas elegíveis: ${traces.length}`);
-    console.log(`      ✅ Alocado: ${allocatedCount}`);
-    console.log(`      ❌ Perdeu por competição (outro na frente): ${lostByCompetition}`);
-    console.log(`      🚫 Bloqueado por regra: ${lostByRule}`);
-    console.log(`      ⬜ Demanda sem alocação: ${demandUnallocated}`);
-    console.log(`      🏢 Saturday internal worker: ${context.saturdayInternalWorkers?.has(broker.brokerId) ? 'SIM' : 'NÃO'}`);
     
     if (Object.keys(ruleBlockCounts).length > 0) {
-      console.log(`      📋 Regras que bloquearam:`);
       for (const [rule, count] of Object.entries(ruleBlockCounts).sort((a, b) => b[1] - a[1])) {
-        console.log(`         ${rule}: ${count}x`);
       }
     }
     
     // Mostrar as primeiras 10 perdas por competição para entender padrão
     const competitionLosses = traces.filter(t => t.outcome === "outcompeted").slice(0, 10);
     if (competitionLosses.length > 0) {
-      console.log(`      🏁 Perdas por competição (top 10):`);
       for (const t of competitionLosses) {
-        console.log(`         ${t.locationName} ${t.dateStr} ${t.shift} pass${t.pass} → ganhou: ${t.selectedBrokerName} (pos ${t.sortPosition}/${t.totalInQueue}, ext=${t.externalCountAtTime})`);
       }
     }
     
     // Mostrar bloqueios por regra
     const ruleBlocks = traces.filter(t => t.outcome === "rule_blocked").slice(0, 10);
     if (ruleBlocks.length > 0) {
-      console.log(`      🚫 Bloqueios por regra (top 10):`);
       for (const t of ruleBlocks) {
-        console.log(`         ${t.locationName} ${t.dateStr} ${t.shift} pass${t.pass} → ${t.blockRule}: ${t.blockReason} (ext=${t.externalCountAtTime})`);
       }
     }
   }
@@ -5097,18 +4825,14 @@ async function generateWeeklyScheduleWithAccumulator(
     brokerEligibilityMap
   });
 
-  console.log(`\n🎉 TOTAL DE ALOCAÇÕES: ${assignments.length}`);
 
   // Atualizar filas de rotação
   if (context.locationAllocationsForQueueUpdate.length > 0) {
-    console.log("\n🔄 ETAPA 10: ATUALIZANDO FILAS DE ROTAÇÃO...");
     try {
       const result = await bulkUpdateLocationQueuesAfterAllocation(context.locationAllocationsForQueueUpdate);
       if (result.success) {
-        console.log(`   ✅ Filas de rotação atualizadas (${result.updated} registros)`);
       }
     } catch (error) {
-      console.error("   ⚠️ Erro ao atualizar filas de rotação:", error);
     }
   }
 
@@ -5132,9 +4856,6 @@ export async function validateGeneratedSchedule(
   const results: ValidationResult[] = [];
   const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-  console.log("\n═══════════════════════════════════════════════════════════");
-  console.log("🔍 VALIDAÇÃO PÓS-GERAÇÃO DA ESCALA");
-  console.log("═══════════════════════════════════════════════════════════\n");
 
   const { data: locations } = await supabase.from("locations").select(`
     id, name, location_type, shift_config_mode,
@@ -5183,13 +4904,11 @@ export async function validateGeneratedSchedule(
 
       if (expectedMorning && !morningAssignment) {
         const msg = `❌ FALTANDO: ${location.name} - ${dateStr} - Manhã`;
-        console.error(msg);
         results.push({ locationId: location.id, locationName: location.name, date: dateStr, shift: "morning", status: "missing", message: msg });
       }
 
       if (expectedAfternoon && !afternoonAssignment) {
         const msg = `❌ FALTANDO: ${location.name} - ${dateStr} - Tarde`;
-        console.error(msg);
         results.push({ locationId: location.id, locationName: location.name, date: dateStr, shift: "afternoon", status: "missing", message: msg });
       }
     }
@@ -5198,12 +4917,9 @@ export async function validateGeneratedSchedule(
   const missingCount = results.filter(r => r.status === "missing").length;
 
   if (results.length === 0) {
-    console.log("✅ VALIDAÇÃO CONCLUÍDA: 100% compatível com configurações!");
   } else {
-    console.log(`\n⚠️ VALIDAÇÃO CONCLUÍDA: ${missingCount} faltando`);
   }
 
-  console.log("═══════════════════════════════════════════════════════════\n");
 
   return results;
 }
@@ -5221,7 +4937,6 @@ export async function getBrokersFromInternalShift(
     .eq("shift_type", shiftType);
 
   if (error) {
-    console.error("Erro ao buscar plantões internos:", error);
     return [];
   }
 
@@ -5249,7 +4964,6 @@ export async function getAvailableBrokersForShift(
     .eq("location_id", locationId);
 
   if (lbError) {
-    console.error("Erro ao buscar corretores do local:", lbError);
     return [];
   }
 
@@ -5260,7 +4974,6 @@ export async function getAvailableBrokersForShift(
     .eq("shift_type", shiftType);
 
   if (eaError) {
-    console.error("Erro ao buscar alocações existentes:", eaError);
     return [];
   }
 
@@ -5334,10 +5047,6 @@ export async function generateSelectedWeeksSchedule(
   onProgress?: (current: number, total: number, attempt?: number, maxAttempts?: number) => void,
   maxRetries: number = 100
 ): Promise<GenerateMonthlyResult> {
-  console.log("═══════════════════════════════════════════════════════════");
-  console.log(`🎯 GERAÇÃO SELETIVA: ${selectedWeeks.length} semanas selecionadas`);
-  console.log(`🔒 ${lockedWeekScheduleIds.length} semanas travadas (serão preservadas)`);
-  console.log("═══════════════════════════════════════════════════════════");
 
   const allWeeklySchedules: MonthlyScheduleResult[] = [];
   
@@ -5404,7 +5113,6 @@ export async function generateSelectedWeeksSchedule(
       locationRotationQueues = await getMultipleLocationRotationQueues(externalLocationIds);
     }
   } catch (error) {
-    console.error("⚠️ Erro ao carregar filas de rotação:", error);
   }
 
   // Carregar histórico de semanas travadas para usar como referência
@@ -5424,7 +5132,6 @@ export async function generateSelectedWeeksSchedule(
       end_time: a.end_time
     }));
     
-    console.log(`📋 ${previousWeeksAssignments.length} alocações de semanas travadas carregadas como histórico`);
   }
 
   // Determinar semana mais antiga para buscar stats anteriores
@@ -5472,7 +5179,6 @@ export async function generateSelectedWeeksSchedule(
 
     onProgress?.(i + 1, selectedWeeks.length);
 
-    console.log(`\n🔄 Gerando semana ${i + 1}/${selectedWeeks.length}: ${weekLabel}`);
 
     // Gerar escala com retry
     const result = await generateWeeklyScheduleWithRetry(
@@ -5486,7 +5192,6 @@ export async function generateSelectedWeeksSchedule(
     );
 
     if (!result.success) {
-      console.error(`\n❌ FALHA na geração da semana ${weekLabel}`);
       return {
         schedules: allWeeklySchedules,
         success: false,
@@ -5570,7 +5275,6 @@ export async function generateSelectedWeeksSchedule(
         .filter((v, i, arr) => arr.indexOf(v) === i); // deduplicar
       
       if (tambauSaturdayBrokers.length > 0) {
-        console.log(`   📋 Atualizando fila Tambaú: ${tambauSaturdayBrokers.length} corretores trabalharam no sábado interno`);
         await updateSaturdayQueueAfterAllocation(
           tambauLocation.id,
           tambauSaturdayBrokers,
@@ -5642,7 +5346,6 @@ export async function generateSelectedWeeksSchedule(
       .map(a => ({ brokerId: a.broker_id, date: a.assignment_date }));
   }
 
-  console.log(`\n🎉 GERAÇÃO SELETIVA CONCLUÍDA: ${allWeeklySchedules.length} semanas geradas!`);
 
   return {
     schedules: allWeeklySchedules,
