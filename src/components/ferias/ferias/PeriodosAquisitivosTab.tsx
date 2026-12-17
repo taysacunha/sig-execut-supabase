@@ -31,6 +31,7 @@ import { TablePagination } from "@/components/vendas/TableControls";
 import { normalizeText } from "@/lib/textUtils";
 import { toast } from "@/hooks/use-toast";
 import { QuitarPeriodoDialog } from "./QuitarPeriodoDialog";
+import { podeQuitarPeriodo } from "./quitacaoPeriodo";
 
 // ========== Types ==========
 
@@ -404,7 +405,7 @@ export function PeriodosAquisitivosTab() {
 
   // Selection helpers
   const periodoKey = (p: PeriodoAquisitivo) => `${p.colaboradorId}-${p.periodoInicio}`;
-  const selectableItems = filtered.filter(p => p.status === "vencido" || p.status === "pendente" || p.status === "a_vencer");
+  const selectableItems = filtered.filter(podeQuitarPeriodo);
 
   const toggleSelect = (p: PeriodoAquisitivo) => {
     const key = periodoKey(p);
@@ -550,7 +551,7 @@ export function PeriodosAquisitivosTab() {
     return items.map((p, idx) => {
       const st = statusConfig[p.status];
       const key = periodoKey(p);
-      const isSelectable = p.status === "vencido" || p.status === "pendente" || p.status === "a_vencer";
+      const isSelectable = podeQuitarPeriodo(p);
       const hasManualQuit = !!p.quitacaoManualId;
 
       return (

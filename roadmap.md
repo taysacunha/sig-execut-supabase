@@ -132,3 +132,7 @@
 ## Férias: período aquisitivo nas férias geradas
 - [x] Gerador grava o período aquisitivo; 31 férias de 2027 preenchidas; tela carrega mesmo se a atualização de situação falhar; 252 testes aprovados.
 - [ ] Rhanna escolher o período e tirar 1 dia do gozo nas férias de 2027 da Jayenne (1 dia antecipado), e escolher o período de Rostephania, Daise e Lidiane (saldo parcial) — decisão dela no cadastro.
+
+## Quitar períodos parciais
+- [x] Liberar botão e seleção dos períodos parciais; alertar no diálogo e sugerir saldo restante.
+- [x] Validar regras e diálogo: 257 testes aprovados, tabela/diálogo em computador e celular com dados simulados, sem quitar dados reais; 1h registrada em /dev.
