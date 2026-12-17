@@ -136,3 +136,7 @@
 ## Quitar períodos parciais
 - [x] Liberar botão e seleção dos períodos parciais; alertar no diálogo e sugerir saldo restante.
 - [x] Validar regras e diálogo: 257 testes aprovados, tabela/diálogo em computador e celular com dados simulados, sem quitar dados reais; 1h registrada em /dev.
+
+## Dashboard: saldo de férias
+- [x] Dashboard usa diasGozoInterno, sem confundir venda com gozo; testes de saldo zero e saldo pendente e navegador com dados simulados aprovados (259 testes).
+- [x] Correção registrada em /dev (1h), sem alteração de férias ou quitações.

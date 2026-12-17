@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { diasGozoInterno } from "@/lib/feriasAntecipacoes";
 
 export default function FeriasDashboard() {
   const today = new Date();
@@ -220,20 +221,20 @@ export default function FeriasDashboard() {
       // Get ALL non-cancelled vacations with period info
       const { data: todasFerias } = await supabase
         .from("ferias_ferias")
-        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, status")
+        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim, q2_cancelado, periodo_unico, dias_vendidos, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, status")
         .neq("status", "cancelada")
         .range(0, 5000);
 
       // Get gozo_periodos for accurate day counting
       const fIds = (todasFerias || []).map(f => f.id);
-      let gozoMap: Record<string, number> = {};
+      const gozoMap: Record<string, Array<{ tipo: string; data_inicio: string; data_fim: string }>> = {};
       if (fIds.length > 0) {
         const { data: gozoPeriodos } = await supabase
           .from("ferias_gozo_periodos")
-          .select("ferias_id, dias")
+          .select("ferias_id, tipo, data_inicio, data_fim")
           .in("ferias_id", fIds);
         for (const p of (gozoPeriodos || []) as any[]) {
-          gozoMap[p.ferias_id] = (gozoMap[p.ferias_id] || 0) + (p.dias || 0);
+          (gozoMap[p.ferias_id] ??= []).push(p);
         }
       }
 
@@ -281,16 +282,7 @@ export default function FeriasDashboard() {
           let diasGozados = 0;
           let diasVendidos = 0;
           for (const f of colabFerias) {
-            if (gozoMap[f.id]) {
-              diasGozados += gozoMap[f.id];
-            } else if (f.quinzena1_inicio && f.quinzena1_fim) {
-              let d = differenceInDays(parseISO(f.quinzena1_fim), parseISO(f.quinzena1_inicio)) + 1;
-              if (f.quinzena2_inicio && f.quinzena2_fim) {
-                d += differenceInDays(parseISO(f.quinzena2_fim), parseISO(f.quinzena2_inicio)) + 1;
-              }
-              d -= (f.dias_vendidos || 0);
-              diasGozados += Math.max(0, d);
-            }
+            diasGozados += diasGozoInterno(f, gozoMap[f.id] ?? []);
             diasVendidos += f.dias_vendidos || 0;
           }
 
