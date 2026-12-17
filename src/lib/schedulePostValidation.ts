@@ -746,8 +746,6 @@ export async function detectUnallocatedDemands(
   const results: UnallocatedDemand[] = [];
   const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
-  
-
   // Buscar locais ativos com períodos e configs
   const { data: locations } = await supabase.from("locations").select(`
     id, name, location_type, shift_config_mode,
@@ -847,7 +845,6 @@ export async function detectUnallocatedDemands(
 
       for (const shift of missingShifts) {
         const shiftLabel = shift === "morning" ? "Manhã" : "Tarde";
-        
 
         // Gerar justificativa
         const configuredBrokers = locationBrokersMap.get(location.id) || [];
@@ -907,6 +904,5 @@ export async function detectUnallocatedDemands(
     }
   }
 
-  
   return results;
 }
