@@ -145,3 +145,10 @@
 - [x] Restringir repasses por centro, vínculos de Estoque, contas desativadas, email confirmado e promoção inicial.
 - [x] Remover dados pessoais dos diagnósticos de escala e proteger os dois caminhos de recriação de convite.
 - [x] Validar 270 testes, suíte SQL isolada com rollback e recusa de convite sem autenticação; registrar 3h em /dev e marcar os nove apontamentos como corrigidos.
+
+## Horas — ponto ou quantidade direta
+- [x] Escolha dos dois modos no lançamento e edição, diferença contra jornada de 8h sugerida e histórico da apuração.
+- [x] Testes das regras e conferência visual dos dois modos e edição, sem alterar lançamentos reais.
+- [x] Registrar entrega em /dev e salvar alterações.
+
+- [ ] Conferir gravação com Rhanna autenticada — sessão externa indisponível; os dois modos e a edição foram conferidos no navegador com respostas simuladas.

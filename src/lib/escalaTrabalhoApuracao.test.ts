@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { calcularApuracao, justificarApuracao, lerApuracao, novaApuracao } from "./escalaTrabalhoApuracao";
+
+const rejane = () => ({ ...novaApuracao(), ponto: { manha: { ativo: true, entrada: "08:08", saida: "12:00" }, tarde: { ativo: true, entrada: "13:36", saida: "16:02" } } });
+describe("Apuração de horas por ponto ou quantidade", () => {
+  it("Rejane trabalha 6h18 e deve somente 1h42 em uma jornada de 8h", () => {
+    expect(calcularApuracao(rejane(), "credito")).toEqual({ total: 102, natureza: "debito", trabalhado: 378, jornada: 480 });
+  });
+  it("9h30 trabalhadas geram apenas 1h30 extras", () => {
+    const valor = novaApuracao(); valor.ponto.manha = { ativo: true, entrada: "08:00", saida: "17:30" };
+    expect(calcularApuracao(valor, "debito")).toMatchObject({ total: 90, natureza: "credito" });
+  });
+  it("jornada cumprida não cria crédito ou débito", () => {
+    const valor = novaApuracao(); valor.ponto.manha = { ativo: true, entrada: "08:00", saida: "16:00" };
+    expect(calcularApuracao(valor, "debito").total).toBe(0);
+  });
+  it("jornada zero permite lançar trabalho em dia sem expediente", () => {
+    const valor = rejane(); valor.jornadaHoras = "0";
+    expect(calcularApuracao(valor, "debito")).toMatchObject({ total: 378, natureza: "credito" });
+  });
+  it("quantidade direta usa apenas horas/minutos e o tipo escolhido, ignorando o ponto", () => {
+    const valor = { ...rejane(), modo: "direto" as const, horas: "1", minutos: "42" };
+    expect(calcularApuracao(valor, "credito")).toMatchObject({ total: 102, natureza: "credito", trabalhado: null });
+    expect(calcularApuracao(valor, "debito").natureza).toBe("debito");
+  });
+  it("impede horários incompletos, jornada inválida e quantidade inválida", () => {
+    expect(calcularApuracao(novaApuracao(), "debito").total).toBeNull();
+    expect(calcularApuracao({ ...rejane(), jornadaMinutos: "60" }, "debito").total).toBeNull();
+    expect(calcularApuracao({ ...rejane(), jornadaHoras: "" }, "debito").total).toBeNull();
+    for (const minutos of ["60", "-1", "1.5", ""]) expect(calcularApuracao({ ...novaApuracao(), modo: "direto", horas: "1", minutos }, "credito").total).toBeNull();
+  });
+  it("reabre ponto e jornada gravados sem duplicar a apuração", () => {
+    const valor = rejane(), texto = justificarApuracao("Conferido no ponto", valor);
+    expect(lerApuracao(texto, 102)).toEqual({ valor: { ...valor, horas: "1", minutos: "42" }, texto: "Conferido no ponto" });
+    expect(justificarApuracao(texto, valor)).toBe(texto);
+  });
+  it("lançamento antigo mantém o total original sem recalculá-lo ao abrir a edição", () => {
+    const lido = lerApuracao("Falta\nPonto — Manhã: 08:00–12:00", 240);
+    expect(lido.valor).toMatchObject({ modo: "direto", horas: "4", minutos: "0" });
+    expect(calcularApuracao(lido.valor, "debito").total).toBe(240);
+  });
+});

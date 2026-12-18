@@ -4,10 +4,10 @@ import { Label } from "@/components/ui/label";
 import { formatarMinutos } from "@/lib/escalaTrabalhoCalendario";
 import { calcularPonto, type PontoDia, type TurnoPonto } from "@/lib/escalaTrabalhoPresenca";
 
-interface Props { prefixo: string; valor: PontoDia; desabilitado?: boolean; onChange: (valor: PontoDia) => void }
+interface Props { prefixo: string; valor: PontoDia; desabilitado?: boolean; mostrarTotal?: boolean; onChange: (valor: PontoDia) => void }
 
 /** Manhã e/ou tarde, com entrada e saída. O total é sempre calculado, nunca digitado. */
-export default function CamposPonto({ prefixo, valor, desabilitado, onChange }: Props) {
+export default function CamposPonto({ prefixo, valor, desabilitado, mostrarTotal = true, onChange }: Props) {
   const total = calcularPonto(valor);
   const mudar = (turno: "manha" | "tarde", d: Partial<TurnoPonto>) => onChange({ ...valor, [turno]: { ...valor[turno], ...d } });
   return <div className="space-y-2">
@@ -21,6 +21,6 @@ export default function CamposPonto({ prefixo, valor, desabilitado, onChange }: 
         </div>}
       </div>;
     })}</div>
-    <p className="rounded-md bg-muted/40 p-3 text-sm" aria-live="polite">{total === null ? "Informe entrada e saída de ao menos um turno." : <>Total: <strong>{formatarMinutos(total)}</strong></>}</p>
+    {mostrarTotal && <p className="rounded-md bg-muted/40 p-3 text-sm" aria-live="polite">{total === null ? "Informe entrada e saída de ao menos um turno." : <>Total: <strong>{formatarMinutos(total)}</strong></>}</p>}
   </div>;
 }
