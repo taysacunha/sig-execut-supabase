@@ -152,3 +152,8 @@
 - [x] Registrar entrega em /dev e salvar alterações.
 
 - [ ] Conferir gravação com Rhanna autenticada — sessão externa indisponível; os dois modos e a edição foram conferidos no navegador com respostas simuladas.
+
+## Ajustes do diálogo de lançamento
+- [x] Liberar Tipo nos dois modos, sem permitir gravar débito como crédito quando o ponto divergir.
+- [x] Alternância visível em um clique e seleção ampla com todos os colaboradores escolhidos.
+- [x] Testar lançamento/edição no navegador e registrar em /dev.

@@ -25,6 +25,14 @@ export function calcularApuracao(valor: ApuracaoHoras, tipoDireto: "debito" | "c
   return { total: diferenca === null ? null : Math.abs(diferenca), natureza: diferenca !== null && diferenca > 0 ? "credito" as const : "debito" as const, trabalhado, jornada };
 }
 
+export function avisoTipoApuracao(valor: ApuracaoHoras, tipo: "debito" | "credito") {
+  const resultado = calcularApuracao(valor, tipo);
+  if (valor.modo !== "ponto" || !resultado.total || resultado.natureza === tipo) return null;
+  return resultado.natureza === "debito"
+    ? "O ponto indica horas devidas (débito), mas o tipo escolhido é crédito. Confira os horários e a jornada ou selecione Horas devidas (débito)."
+    : "O ponto indica horas extras / crédito, mas o tipo escolhido é débito. Confira os horários e a jornada ou selecione Horas extras / crédito.";
+}
+
 export function justificarApuracao(texto: string, valor: ApuracaoHoras) {
   const limpo = textoSemApuracao(texto);
   if (valor.modo === "direto") return `${juntarPonto(limpo, "")}\n${MARCA}quantidade direta`;

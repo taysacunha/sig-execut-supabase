@@ -1,5 +1,5 @@
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { calcularApuracao, type ApuracaoHoras } from "@/lib/escalaTrabalhoApuracao";
 import { formatarMinutos } from "@/lib/escalaTrabalhoCalendario";
 import CamposPonto from "./CamposPonto";
@@ -11,7 +11,15 @@ export default function CamposApuracaoHoras({ prefixo, valor, natureza, desabili
   const mudar = (d: Partial<ApuracaoHoras>) => onChange({ ...valor, ...d });
   const resultado = calcularApuracao(valor, natureza);
   return <div className="space-y-3">
-    <div className="space-y-1"><Label htmlFor={`${prefixo}-modo`}>Forma de preenchimento</Label><Select value={valor.modo} disabled={desabilitado} onValueChange={modo => mudar({ modo: modo as ApuracaoHoras["modo"] })}><SelectTrigger id={`${prefixo}-modo`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ponto">Calcular pelo ponto</SelectItem><SelectItem value="direto">Informar horas e minutos</SelectItem></SelectContent></Select></div>
+    <div className="space-y-2">
+      <Label id={`${prefixo}-modo`}>Forma de preenchimento</Label>
+      <RadioGroup aria-labelledby={`${prefixo}-modo`} value={valor.modo} disabled={desabilitado} onValueChange={modo => mudar({ modo: modo as ApuracaoHoras["modo"] })} className="grid gap-2 sm:grid-cols-2">
+        {([{ modo: "ponto", titulo: "Calcular pelo ponto", detalhe: "Entrada e saída dos turnos" }, { modo: "direto", titulo: "Informar horas e minutos", detalhe: "Quantidade já calculada" }] as const).map(opcao => <Label key={opcao.modo} htmlFor={`${prefixo}-modo-${opcao.modo}`} className={`flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border p-3 ${valor.modo === opcao.modo ? "border-primary bg-primary/5" : "bg-background"} ${desabilitado ? "cursor-not-allowed opacity-50" : ""}`}>
+          <RadioGroupItem id={`${prefixo}-modo-${opcao.modo}`} value={opcao.modo} aria-label={opcao.titulo} />
+          <span className="min-w-0"><span className="block text-sm font-medium leading-5">{opcao.titulo}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{opcao.detalhe}</span></span>
+        </Label>)}
+      </RadioGroup>
+    </div>
     {valor.modo === "ponto" ? <>
       <fieldset className="space-y-1 rounded-md border p-3"><legend className="px-1 text-sm font-medium">Jornada do dia</legend><CamposHorasMinutos prefixo={`${prefixo}-jornada`} horas={valor.jornadaHoras} minutos={valor.jornadaMinutos} desabilitado={desabilitado} onHoras={jornadaHoras => mudar({ jornadaHoras })} onMinutos={jornadaMinutos => mudar({ jornadaMinutos })} /><p className="text-xs text-muted-foreground">Sugestão: 8h. Ajuste à jornada deste dia; use zero se não havia expediente.</p></fieldset>
       <CamposPonto prefixo={prefixo} valor={valor.ponto} mostrarTotal={false} desabilitado={desabilitado} onChange={ponto => mudar({ ponto })} />

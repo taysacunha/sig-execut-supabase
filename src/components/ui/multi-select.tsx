@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 interface MultiSelectOption {
   value: string;
   label: string;
+  description?: string;
 }
 
 interface MultiSelectProps {
@@ -19,6 +20,8 @@ interface MultiSelectProps {
   maxDisplay?: number;
   searchable?: boolean;
   searchPlaceholder?: string;
+  detailed?: boolean;
+  ariaLabel?: string;
 }
 
 export function MultiSelect({
@@ -30,6 +33,8 @@ export function MultiSelect({
   maxDisplay = 2,
   searchable = false,
   searchPlaceholder = "Buscar...",
+  detailed = false,
+  ariaLabel,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -54,29 +59,31 @@ export function MultiSelect({
   const selectedLabels = options.filter((o) => selected.includes(o.value));
 
   const filtered = search
-    ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    ? options.filter((o) => `${o.label} ${o.description ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     : options;
 
   return (
+    <div className={detailed ? "space-y-2" : undefined}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={ariaLabel}
           className={cn("justify-between font-normal h-9", className)}
         >
           <span className="truncate text-sm">
             {selected.length === 0
               ? placeholder
-              : selected.length <= maxDisplay
+              : !detailed && selected.length <= maxDisplay
               ? selectedLabels.map((o) => o.label).join(", ")
               : `${selected.length} selecionados`}
           </span>
           <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[240px] p-0" align="start">
+      <PopoverContent className={cn("p-0", detailed ? "w-[max(480px,var(--radix-popover-trigger-width))] max-w-[calc(100vw-2rem)]" : "w-[240px]")} align="start" collisionPadding={16}>
         {searchable && (
           <div className="p-2 border-b">
             <div className="relative">
@@ -109,8 +116,12 @@ export function MultiSelect({
             return (
               <button
                 key={option.value}
+                role={detailed ? "checkbox" : undefined}
+                aria-checked={detailed ? isSelected : undefined}
+                aria-label={detailed ? option.label : undefined}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent cursor-pointer",
+                  detailed && "items-start gap-3 px-3 py-3 text-left",
                   isSelected && "bg-accent/50"
                 )}
                 onClick={() => toggle(option.value)}
@@ -123,12 +134,25 @@ export function MultiSelect({
                 >
                   {isSelected && <Check className="h-3 w-3" />}
                 </div>
-                <span className="truncate">{option.label}</span>
+                <span className={detailed ? "min-w-0 flex-1 whitespace-normal break-words text-left" : "truncate"}>
+                  <span className={detailed ? "block font-medium" : undefined}>{option.label}</span>
+                  {option.description && <span className="mt-1 block text-xs text-muted-foreground">{option.description}</span>}
+                </span>
               </button>
             );
           })}
         </div>
       </PopoverContent>
     </Popover>
+    {detailed && selected.length > 0 && <ul aria-label="Selecionados" className="grid gap-2">
+      {selected.map(value => {
+        const option = options.find(o => o.value === value);
+        return <li key={value} className="flex min-w-0 items-start gap-2 rounded-md border bg-muted/30 px-3 py-2">
+          <span className="min-w-0 flex-1 break-words text-sm"><span className="block font-medium">{option?.label ?? "Seleção indisponível"}</span>{option?.description && <span className="mt-0.5 block text-xs text-muted-foreground">{option.description}</span>}</span>
+          <button type="button" aria-label={`Remover ${option?.label ?? "seleção"}`} onClick={() => onChange(selected.filter(v => v !== value))} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" /></button>
+        </li>;
+      })}
+    </ul>}
+    </div>
   );
 }

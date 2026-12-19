@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { calcularApuracao, justificarApuracao, lerApuracao, novaApuracao } from "./escalaTrabalhoApuracao";
+import { avisoTipoApuracao, calcularApuracao, justificarApuracao, lerApuracao, novaApuracao } from "./escalaTrabalhoApuracao";
 
 const rejane = () => ({ ...novaApuracao(), ponto: { manha: { ativo: true, entrada: "08:08", saida: "12:00" }, tarde: { ativo: true, entrada: "13:36", saida: "16:02" } } });
 describe("Apuração de horas por ponto ou quantidade", () => {
+  it("alerta quando o tipo escolhido contradiz o débito calculado pelo ponto", () => {
+    expect(avisoTipoApuracao(rejane(), "credito")).toContain("O ponto indica horas devidas");
+    expect(avisoTipoApuracao(rejane(), "debito")).toBeNull();
+  });
+  it("alerta quando o tipo escolhido contradiz o crédito calculado pelo ponto", () => {
+    const valor = novaApuracao(); valor.ponto.manha = { ativo: true, entrada: "08:00", saida: "17:30" };
+    expect(avisoTipoApuracao(valor, "debito")).toContain("O ponto indica horas extras");
+    expect(avisoTipoApuracao(valor, "credito")).toBeNull();
+  });
+  it("permite escolher livremente o tipo ao informar a quantidade direta", () => {
+    const valor = { ...rejane(), modo: "direto" as const, horas: "1", minutos: "42" };
+    expect(avisoTipoApuracao(valor, "credito")).toBeNull();
+    expect(avisoTipoApuracao(valor, "debito")).toBeNull();
+  });
   it("Rejane trabalha 6h18 e deve somente 1h42 em uma jornada de 8h", () => {
     expect(calcularApuracao(rejane(), "credito")).toEqual({ total: 102, natureza: "debito", trabalhado: 378, jornada: 480 });
   });
