@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisoTipoApuracao, calcularApuracao, justificarApuracao, lerApuracao, novaApuracao } from "./escalaTrabalhoApuracao";
+import { avisoTipoApuracao, calcularApuracao, justificarApuracao, lerApuracao, novaApuracao, pendenciasLancamentoHoras } from "./escalaTrabalhoApuracao";
 
 const rejane = () => ({ ...novaApuracao(), ponto: { manha: { ativo: true, entrada: "08:08", saida: "12:00" }, tarde: { ativo: true, entrada: "13:36", saida: "16:02" } } });
 describe("Apuração de horas por ponto ou quantidade", () => {
@@ -52,5 +52,27 @@ describe("Apuração de horas por ponto ou quantidade", () => {
     const lido = lerApuracao("Falta\nPonto — Manhã: 08:00–12:00", 240);
     expect(lido.valor).toMatchObject({ modo: "direto", horas: "4", minutos: "0" });
     expect(calcularApuracao(lido.valor, "debito").total).toBe(240);
+  });
+  it("inicia horas e minutos com 0 visível e aceita apenas 40 minutos sem apagar o zero", () => {
+    const inicial = novaApuracao();
+    expect(inicial.horas).toBe("0");
+    expect(inicial.minutos).toBe("0");
+    expect(calcularApuracao({ ...inicial, modo: "direto", minutos: "40" }, "debito")).toMatchObject({ total: 40, natureza: "debito" });
+  });
+  it("alerta explicitamente quando Horas ou Minutos ficam vazios no modo direto", () => {
+    const base = { ids: ["c1"], dia: "2026-12-21", tipoDireto: "debito" as const, justificativa: "Atraso na entrada" };
+    expect(pendenciasLancamentoHoras({ ...base, apuracao: { ...novaApuracao(), modo: "direto", horas: "", minutos: "40" } }))
+      .toContain("Preencha o campo de Horas (informe 0 se for apenas minutos).");
+    expect(pendenciasLancamentoHoras({ ...base, apuracao: { ...novaApuracao(), modo: "direto", horas: "1", minutos: "" } }))
+      .toContain("Preencha o campo de Minutos (informe 0 se forem apenas horas cheias).");
+    expect(pendenciasLancamentoHoras({ ...base, apuracao: { ...novaApuracao(), modo: "direto", horas: "0", minutos: "40" } })).toEqual([]);
+  });
+  it("lista todas as pendências obrigatórias antes de liberar a confirmação", () => {
+    const faltas = pendenciasLancamentoHoras({ ids: [], dia: "", apuracao: { ...novaApuracao(), modo: "direto", horas: "0", minutos: "0" }, tipoDireto: "debito", justificativa: "ok" });
+    expect(faltas).toHaveLength(4);
+    expect(faltas.some(f => f.includes("colaborador ou grupo"))).toBe(true);
+    expect(faltas.some(f => f.includes("data"))).toBe(true);
+    expect(faltas.some(f => f.includes("maior que zero"))).toBe(true);
+    expect(faltas.some(f => f.includes("justificativa"))).toBe(true);
   });
 });

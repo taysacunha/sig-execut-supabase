@@ -22,6 +22,7 @@ interface MultiSelectProps {
   searchPlaceholder?: string;
   detailed?: boolean;
   ariaLabel?: string;
+  showSelectAll?: boolean;
 }
 
 export function MultiSelect({
@@ -35,6 +36,7 @@ export function MultiSelect({
   searchPlaceholder = "Buscar...",
   detailed = false,
   ariaLabel,
+  showSelectAll = false,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -61,6 +63,21 @@ export function MultiSelect({
   const filtered = search
     ? options.filter((o) => `${o.label} ${o.description ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     : options;
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every((o) => selected.includes(o.value));
+  const selectAllFiltered = () => {
+    const merged = new Set(selected);
+    filtered.forEach((o) => merged.add(o.value));
+    onChange(Array.from(merged));
+  };
+  const clearSelection = () => {
+    if (!search) {
+      onChange([]);
+      return;
+    }
+    const visible = new Set(filtered.map((o) => o.value));
+    onChange(selected.filter((v) => !visible.has(v)));
+  };
 
   return (
     <div className={detailed ? "space-y-2" : undefined}>
@@ -99,8 +116,29 @@ export function MultiSelect({
           </div>
         )}
         <div className="max-h-[280px] overflow-y-auto p-1">
-          {selected.length > 0 && (
+          {showSelectAll ? (
+            <div className="mb-1 flex items-center justify-between gap-2 border-b px-1 pb-1.5">
+              <button
+                type="button"
+                disabled={allFilteredSelected || filtered.length === 0}
+                className="rounded-sm px-2 py-1 text-xs font-medium text-primary hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={selectAllFiltered}
+              >
+                Selecionar todos
+              </button>
+              <button
+                type="button"
+                disabled={selected.length === 0}
+                className="flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-muted-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={clearSelection}
+              >
+                <X className="h-3 w-3" />
+                Desmarcar todos
+              </button>
+            </div>
+          ) : selected.length > 0 && (
             <button
+              type="button"
               className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent"
               onClick={() => onChange([])}
             >
@@ -144,7 +182,7 @@ export function MultiSelect({
         </div>
       </PopoverContent>
     </Popover>
-    {detailed && selected.length > 0 && <ul aria-label="Selecionados" className="grid gap-2">
+    {detailed && selected.length > 0 && <ul aria-label="Selecionados" className={cn("grid gap-2", selected.length > 4 && "max-h-40 overflow-y-auto pr-1")}>
       {selected.map(value => {
         const option = options.find(o => o.value === value);
         return <li key={value} className="flex min-w-0 items-start gap-2 rounded-md border bg-muted/30 px-3 py-2">

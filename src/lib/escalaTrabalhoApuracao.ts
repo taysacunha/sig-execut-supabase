@@ -9,7 +9,7 @@ export interface ApuracaoHoras {
   horas: string;
   minutos: string;
 }
-export const novaApuracao = (): ApuracaoHoras => ({ modo: "ponto", ponto: pontoVazio(), jornadaHoras: "8", jornadaMinutos: "0", horas: "", minutos: "0" });
+export const novaApuracao = (): ApuracaoHoras => ({ modo: "ponto", ponto: pontoVazio(), jornadaHoras: "8", jornadaMinutos: "0", horas: "0", minutos: "0" });
 const MARCA = "Apuração — ";
 export const textoSemApuracao = (texto: string) => (texto ?? "").split("\n").filter(l => !l.startsWith(MARCA)).join("\n").trim();
 
@@ -31,6 +31,32 @@ export function avisoTipoApuracao(valor: ApuracaoHoras, tipo: "debito" | "credit
   return resultado.natureza === "debito"
     ? "O ponto indica horas devidas (débito), mas o tipo escolhido é crédito. Confira os horários e a jornada ou selecione Horas devidas (débito)."
     : "O ponto indica horas extras / crédito, mas o tipo escolhido é débito. Confira os horários e a jornada ou selecione Horas extras / crédito.";
+}
+
+export function pendenciasLancamentoHoras({ ids, dia, apuracao, tipoDireto, justificativa }: {
+  ids: string[]; dia: string; apuracao: ApuracaoHoras; tipoDireto: "debito" | "credito"; justificativa: string;
+}): string[] {
+  const pendencias: string[] = [];
+  if (!ids.length) pendencias.push("Selecione ao menos um colaborador ou grupo.");
+  if (!dia) pendencias.push("Informe a data do lançamento.");
+  const resultado = calcularApuracao(apuracao, tipoDireto);
+  if (apuracao.modo === "direto") {
+    const hVazio = !apuracao.horas.trim(), mVazio = !apuracao.minutos.trim();
+    if (hVazio && mVazio) pendencias.push("Preencha os campos de Horas e Minutos (informe 0 quando não houver valor).");
+    else if (hVazio) pendencias.push("Preencha o campo de Horas (informe 0 se for apenas minutos).");
+    else if (mVazio) pendencias.push("Preencha o campo de Minutos (informe 0 se forem apenas horas cheias).");
+    else if (!resultado.total) pendencias.push("Informe horas e minutos válidos (minutos de 0 a 59) com total maior que zero.");
+  } else {
+    if (resultado.jornada === null) pendencias.push("Preencha a jornada do dia com horas e minutos válidos.");
+    if (resultado.trabalhado === null) pendencias.push("Complete os horários de entrada e saída nos turnos marcados.");
+    else if (resultado.total === 0) pendencias.push("A jornada foi cumprida exatamente (diferença zero): não há horas a lançar.");
+    else {
+      const aviso = avisoTipoApuracao(apuracao, tipoDireto);
+      if (aviso) pendencias.push(aviso);
+    }
+  }
+  if (justificativa.trim().length < 3) pendencias.push("Preencha a justificativa / detalhes (mínimo de 3 caracteres).");
+  return pendencias;
 }
 
 export function justificarApuracao(texto: string, valor: ApuracaoHoras) {

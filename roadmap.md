@@ -157,3 +157,8 @@
 - [x] Liberar Tipo nos dois modos, sem permitir gravar débito como crédito quando o ponto divergir.
 - [x] Alternância visível em um clique e seleção ampla com todos os colaboradores escolhidos.
 - [x] Testar lançamento/edição no navegador e registrar em /dev.
+
+## Pendências visíveis, zero inicial e seleção em lote
+- [x] Inicializar Horas com 0 visível mantendo validação explícita se ficar vazio.
+- [x] Mostrar painel aparente de campos pendentes para confirmar e botões Selecionar/Desmarcar todos em colaboradores e grupos.
+- [x] Validar testes (284 aprovados), build e tela no navegador em computador/celular com dados simulados e registrar em /dev (1h).
