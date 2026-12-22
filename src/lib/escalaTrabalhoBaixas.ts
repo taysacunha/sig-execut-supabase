@@ -28,3 +28,27 @@ export function distribuirBaixa(horas: HoraLancada[], baixas: BaixaHoras[], natu
   }
   return { partes, falta };
 }
+
+type SaldoAberto = { credito: number; debito: number; reservado?: number };
+
+/** Diferença entre o que continua em aberto: nunca os dois lados ao mesmo tempo. Informativo, não gera abatimento. */
+export function saldosAbertos(r: SaldoAberto) {
+  const liquido = r.credito - r.debito;
+  return { colaboradorDeve: Math.max(0, -liquido), empresaDeve: Math.max(0, liquido) };
+}
+
+export function situacaoSaldo(r: SaldoAberto) {
+  if (!r.credito && !r.debito) return r.reservado ? "Sem saldo em aberto; hora extra aguardando pagamento" : "Quitado / Sem pendências";
+  if (r.credito === r.debito) return "Créditos e débitos em aberto se equivalem (falta registrar o abatimento)";
+  return r.credito > r.debito ? "Saldo a ser pago pela empresa" : "Saldo devedor a ser compensado pelo colaborador";
+}
+
+/** Situação de um lançamento para conferência impressa. */
+export function situacaoLancamento(h: HoraLancada, baixas: BaixaHoras[], quitacoes: QuitacaoHe[] = []) {
+  if (h.status !== "ativo") return "Estornado";
+  const restante = minutosRestantes(h, baixas);
+  if (restante >= h.minutos) return "Em aberto";
+  if (restante > 0) return "Parcialmente baixado";
+  const aguardando = baixas.some(b => b.origem_id === h.id && b.status === "ativo" && b.tipo === "pagamento_he" && quitacoes.find(q => q.id === b.quitacao_id)?.status !== "pago");
+  return aguardando ? "Aguardando pagamento" : "Quitado";
+}

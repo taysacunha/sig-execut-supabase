@@ -162,3 +162,9 @@
 - [x] Inicializar Horas com 0 visível mantendo validação explícita se ficar vazio.
 - [x] Mostrar painel aparente de campos pendentes para confirmar e botões Selecionar/Desmarcar todos em colaboradores e grupos.
 - [x] Validar testes (284 aprovados), build e tela no navegador em computador/celular com dados simulados e registrar em /dev (1h).
+
+## Saldos e PDF do saldo de horas
+- [x] Trocar o saldo líquido por "a ser compensado pelo colaborador" e "a ser pago pela empresa" em Horas e baixas.
+- [x] Botão Gerar PDF com seleção de colaboradores, modelos resumido (em aberto, com Quitado / Sem pendências) e detalhado (lançamentos com status).
+- [x] 294 testes aprovados, tela e PDFs conferidos no navegador com dados simulados; 2,5h em /dev.
+- [ ] Conferir o PDF com os lançamentos reais na conta da Rhanna — sessão externa indisponível para meus testes.

@@ -67,6 +67,7 @@
 - Resolve current cargo HE tariffs through the shared `useTarifaHe`/`TarifaHeCampo`; exceptional rates require an explicit operation flag and reason, checked in the payment RPC, and payment items preserve historical values and cargo identity.
 - Keep monthly balance forecasts in `escalaTrabalhoSaldosMensais`, separate from prepared/paid reports; available credits exclude active consumption, forecasts use current cargo rates and are not immutable closing snapshots. Accountant exports allow only non-monetary columns.
 - Share manual entry/edit apportionment through `escalaTrabalhoApuracao`/`CamposApuracaoHoras`: point mode posts only worked-minus-day-journey, direct mode posts the entered quantity; retain mode/point/journey in justification and never recalculate legacy entries on open. Keep write-offs and Saturday attendance on their own existing calculators to avoid changing their meaning.
+- Hours tab and balance PDF read open balances/status only from `escalaTrabalhoBaixas`; no second copy.
 - Fix a wrong date, time, type or reason of an hour entry in place through the `escala_trabalho_editar_horas` RPC (shared `EditarLancamentoDialog`, prefilled by `lerPonto`); reversal is only for entries that should not exist. The validation trigger accepts the change only inside that RPC, never below the amount already written off, and presence-created entries are corrected by undoing the presence.
 
 ## Broker schedule equity
