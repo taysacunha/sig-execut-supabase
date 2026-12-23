@@ -52,3 +52,36 @@ export function situacaoLancamento(h: HoraLancada, baixas: BaixaHoras[], quitaco
   const aguardando = baixas.some(b => b.origem_id === h.id && b.status === "ativo" && b.tipo === "pagamento_he" && quitacoes.find(q => q.id === b.quitacao_id)?.status !== "pago");
   return aguardando ? "Aguardando pagamento" : "Quitado";
 }
+
+export interface PendenciaDia { colaborador: string; minutos: number; origens: { origem: HoraLancada; minutos: number }[] }
+
+/** Lançamentos de um único dia que ainda têm saldo, somados por colaborador; nunca inclui outros dias nem o que já foi baixado. */
+export function pendenciasDoDia(horas: HoraLancada[], baixas: BaixaHoras[], dia: string, natureza: "debito" | "credito" = "debito"): PendenciaDia[] {
+  const mapa = new Map<string, PendenciaDia>();
+  for (const h of [...horas].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
+    if (h.status !== "ativo" || h.natureza !== natureza || h.dia !== dia) continue;
+    const livre = minutosRestantes(h, baixas);
+    if (livre <= 0) continue;
+    const item = mapa.get(h.colaborador_id) ?? { colaborador: h.colaborador_id, minutos: 0, origens: [] };
+    item.minutos += livre; item.origens.push({ origem: h, minutos: livre });
+    mapa.set(h.colaborador_id, item);
+  }
+  return [...mapa.values()];
+}
+
+/** Dias que ainda têm lançamentos em aberto, do mais recente para o mais antigo. */
+export function diasComPendencia(horas: HoraLancada[], baixas: BaixaHoras[], natureza: "debito" | "credito" = "debito") {
+  const dias = new Map<string, Set<string>>();
+  for (const h of horas) {
+    if (h.status !== "ativo" || h.natureza !== natureza || minutosRestantes(h, baixas) <= 0) continue;
+    dias.set(h.dia, (dias.get(h.dia) ?? new Set()).add(h.colaborador_id));
+  }
+  return [...dias].map(([dia, pessoas]) => ({ dia, colaboradores: pessoas.size })).sort((a, b) => b.dia.localeCompare(a.dia));
+}
+
+/** Agrupa por quantidade: mais de um grupo significa horas diferentes entre os selecionados e exige confirmação. */
+export function gruposPorQuantidade(itens: { colaborador: string; minutos: number }[]) {
+  const grupos = new Map<number, string[]>();
+  for (const i of itens) grupos.set(i.minutos, [...(grupos.get(i.minutos) ?? []), i.colaborador]);
+  return [...grupos].map(([minutos, colaboradores]) => ({ minutos, colaboradores })).sort((a, b) => b.minutos - a.minutos);
+}

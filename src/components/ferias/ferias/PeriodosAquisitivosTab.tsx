@@ -1,5 +1,6 @@
 import { useFeriasAntecipacoes, useFeriasRetornos } from "@/hooks/ferias/useFeriasAntecipacoes";
-import { diasGozoInterno, saldoComAntecipacoes, totalAntecipado } from "@/lib/feriasAntecipacoes";
+import { saldoComAntecipacoes, totalAntecipado } from "@/lib/feriasAntecipacoes";
+import { diasGozoSeparados, statusSaldoZerado } from "@/lib/feriasGozoProgramado";
 import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +22,7 @@ import {
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Search, Loader2, ArrowUpDown, CheckCircle2, Clock, AlertTriangle, XCircle, Undo2, CheckCheck, Printer, ChevronDown, Timer } from "lucide-react";
+import { Search, Loader2, ArrowUpDown, CheckCircle2, Clock, AlertTriangle, XCircle, Undo2, CheckCheck, Printer, ChevronDown, Timer, CalendarClock } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { format, parseISO, addYears, differenceInDays } from "date-fns";
@@ -47,12 +48,14 @@ interface PeriodoAquisitivo {
   concessivoFim: string;
   diasDireito: number;
   diasGozados: number;
+  /** Férias já agendadas que ainda não começaram: reservam o saldo, mas não foram gozadas. */
+  diasProgramados: number;
   diasVendidos: number;
   diasQuitados: number;
   diasAntecipados: number;
   diasReservados: number;
   saldo: number;
-  status: "quitado" | "parcial" | "pendente" | "a_vencer" | "vencido";
+  status: "quitado" | "programado" | "parcial" | "pendente" | "a_vencer" | "vencido";
   quitacaoManualId?: string;
 }
 
@@ -81,6 +84,8 @@ function buildPeriodosAquisitivos(
     quitMap[`${q.colaborador_id}-${q.periodo_inicio}`] = q;
   }
 
+  const hojeStr = format(today, "yyyy-MM-dd");
+
   for (const colab of colaboradores) {
     const admissao = parseISO(colab.data_admissao);
     const anosDesde = Math.floor(differenceInDays(today, admissao) / 365);
@@ -108,15 +113,13 @@ function buildPeriodosAquisitivos(
       });
 
       let diasGozados = 0;
+      let diasProgramados = 0;
       let diasVendidos = 0;
 
       for (const f of colabFerias) {
-        const periodos = gozoMap[f.id]?.filter(p => p.tipo === "gozo_diferente");
-        if (periodos && periodos.length > 0) {
-          diasGozados += periodos.reduce((sum: number, p: any) => sum + (p.dias || 0), 0);
-        } else {
-          diasGozados += diasGozoInterno(f);
-        }
+        const gozo = diasGozoSeparados(f, gozoMap[f.id] || [], hojeStr);
+        diasGozados += gozo.gozados;
+        diasProgramados += gozo.programados;
         diasVendidos += f.dias_vendidos || 0;
       }
 
@@ -125,21 +128,21 @@ function buildPeriodosAquisitivos(
 
       const diasAntecipados = totalAntecipado(antecipacoes, colab.id, periodoInicioStr);
       const diasReservados = retornos.filter(r => r.status === "ativo" && r.ferias?.colaborador_id === colab.id && r.ferias?.periodo_aquisitivo_inicio === periodoInicioStr).reduce((s, r) => s + r.dias, 0);
-      const saldo = saldoComAntecipacoes(30, diasGozados, diasVendidos, diasQuitados, diasAntecipados + diasReservados);
+      const saldo = saldoComAntecipacoes(30, diasGozados + diasProgramados, diasVendidos, diasQuitados, diasAntecipados + diasReservados);
 
       const diasParaVencer = differenceInDays(concessivoFim, today);
 
       let status: PeriodoAquisitivo["status"];
       if (saldo <= 0) {
-        status = "quitado";
+        status = statusSaldoZerado(diasProgramados);
       } else if (concessivoFim <= today && saldo > 0) {
         status = "vencido";
-      } else if (diasParaVencer <= 60 && diasParaVencer > 0 && saldo > 0 && (diasGozados === 0 && diasVendidos === 0 && diasQuitados === 0)) {
+      } else if (diasParaVencer <= 60 && diasParaVencer > 0 && saldo > 0 && (diasGozados === 0 && diasProgramados === 0 && diasVendidos === 0 && diasQuitados === 0)) {
         status = "a_vencer";
       } else if (diasParaVencer <= 60 && diasParaVencer > 0 && saldo > 0) {
         // parcial but about to expire — still a_vencer
         status = "a_vencer";
-      } else if (diasGozados > 0 || diasVendidos > 0 || diasQuitados > 0 || diasAntecipados > 0) {
+      } else if (diasGozados > 0 || diasProgramados > 0 || diasVendidos > 0 || diasQuitados > 0 || diasAntecipados > 0) {
         status = "parcial";
       } else {
         status = "pendente";
@@ -157,6 +160,7 @@ function buildPeriodosAquisitivos(
         concessivoFim: format(concessivoFim, "yyyy-MM-dd"),
         diasDireito: 30,
         diasGozados: Math.min(diasGozados, 30),
+        diasProgramados: Math.min(diasProgramados, 30),
         diasVendidos: Math.min(diasVendidos, 30),
         diasQuitados,
         diasAntecipados,
@@ -173,6 +177,7 @@ function buildPeriodosAquisitivos(
 
 const statusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   quitado: { label: "Quitado", color: "bg-green-500/10 text-green-600 border-green-500/20", icon: <CheckCircle2 className="h-3 w-3" /> },
+  programado: { label: "Programado", color: "bg-purple-500/10 text-purple-600 border-purple-500/20", icon: <CalendarClock className="h-3 w-3" /> },
   parcial: { label: "Parcial", color: "bg-blue-500/10 text-blue-600 border-blue-500/20", icon: <Clock className="h-3 w-3" /> },
   pendente: { label: "Pendente", color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20", icon: <AlertTriangle className="h-3 w-3" /> },
   a_vencer: { label: "A Vencer", color: "bg-orange-500/10 text-orange-600 border-orange-500/20", icon: <Timer className="h-3 w-3" /> },
@@ -216,7 +221,7 @@ export function PeriodosAquisitivosTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ferias_ferias")
-        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, vender_dias, q2_cancelado, periodo_unico, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim")
+        .select("id, colaborador_id, quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim, dias_vendidos, dias_vendidos_q1, dias_vendidos_q2, vender_dias, q2_cancelado, periodo_unico, status, periodo_aquisitivo_inicio, periodo_aquisitivo_fim, gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim, gozo_quinzena2_inicio, gozo_quinzena2_fim")
         .neq("status", "cancelada")
         .range(0, 5000);
       if (error) throw error;
@@ -289,7 +294,7 @@ export function PeriodosAquisitivosTab() {
         else if (sortField === "periodo") cmp = a.periodoInicio.localeCompare(b.periodoInicio);
         else if (sortField === "saldo") cmp = a.saldo - b.saldo;
         else if (sortField === "status") {
-          const order = { vencido: 0, a_vencer: 1, pendente: 2, parcial: 3, quitado: 4 };
+          const order = { vencido: 0, a_vencer: 1, pendente: 2, parcial: 3, programado: 4, quitado: 5 };
           cmp = (order[a.status] || 0) - (order[b.status] || 0);
         }
         return sortDir === "asc" ? cmp : -cmp;
@@ -335,13 +340,14 @@ export function PeriodosAquisitivosTab() {
   const stats = useMemo(() => ({
     total: globalScope.length,
     quitado: globalScope.filter(p => p.status === "quitado").length,
+    programado: globalScope.filter(p => p.status === "programado").length,
     parcial: globalScope.filter(p => p.status === "parcial").length,
     pendente: globalScope.filter(p => p.status === "pendente").length,
     a_vencer: globalScope.filter(p => p.status === "a_vencer").length,
     vencido: globalScope.filter(p => p.status === "vencido").length,
   }), [globalScope]);
 
-  const handleStatCardClick = (target: "all" | "quitado" | "parcial" | "pendente" | "a_vencer" | "vencido") => {
+  const handleStatCardClick = (target: "all" | "quitado" | "programado" | "parcial" | "pendente" | "a_vencer" | "vencido") => {
     if (target === "all") {
       setStatusFilter("all");
       setSubTab("pendentes");
@@ -467,13 +473,13 @@ export function PeriodosAquisitivosTab() {
     const filterInfo = [
       yearFilter !== "all" ? `Ano: ${yearFilter}` : "Todos os anos",
       setorFilter !== "all" ? `Setor: ${setores.find(s => s.id === setorFilter)?.nome}` : "Todos os setores",
-      statusFilter !== "all" ? `Status: ${statusConfig[statusFilter]?.label}` : "Pendentes, A Vencer e Vencidos",
+      statusFilter !== "all" ? `Status: ${statusConfig[statusFilter]?.label}` : "Pendentes, Programados, A Vencer e Vencidos",
     ].join(" | ");
     pdf.text(filterInfo, pageWidth / 2, 17, { align: "center" });
 
     let yPos = 23;
-    const colWidths = [50, 25, 38, 38, 12, 12, 12, 14, 14, 20];
-    const headers = ["Colaborador", "Setor", "Per. Aquisitivo", "Per. Concessivo", "Dir.", "Goz.", "Vend.", "Antec.", "Saldo", "Status"];
+    const colWidths = [50, 25, 38, 38, 12, 12, 12, 12, 14, 14, 22];
+    const headers = ["Colaborador", "Setor", "Per. Aquisitivo", "Per. Concessivo", "Dir.", "Goz.", "Prog.", "Vend.", "Antec.", "Saldo", "Status"];
 
     const drawHeader = () => {
       pdf.setFillColor(220, 220, 220);
@@ -488,7 +494,7 @@ export function PeriodosAquisitivosTab() {
 
     drawHeader();
 
-    const statusOrder = ["a_vencer", "pendente", "vencido", "parcial"];
+    const statusOrder = ["a_vencer", "pendente", "vencido", "parcial", "programado"];
     const sorted = [...exportData].sort((a, b) => {
       const ia = statusOrder.indexOf(a.status);
       const ib = statusOrder.indexOf(b.status);
@@ -523,12 +529,14 @@ export function PeriodosAquisitivosTab() {
       xPos += colWidths[4];
       pdf.text(String(p.diasGozados + p.diasQuitados), xPos + 1, yPos);
       xPos += colWidths[5];
-      pdf.text(String(p.diasVendidos), xPos + 1, yPos);
+      pdf.text(String(p.diasProgramados), xPos + 1, yPos);
       xPos += colWidths[6];
-      pdf.text(String(p.diasAntecipados), xPos + 1, yPos);
+      pdf.text(String(p.diasVendidos), xPos + 1, yPos);
       xPos += colWidths[7];
-      pdf.text(String(p.saldo), xPos + 1, yPos);
+      pdf.text(String(p.diasAntecipados), xPos + 1, yPos);
       xPos += colWidths[8];
+      pdf.text(String(p.saldo), xPos + 1, yPos);
+      xPos += colWidths[9];
       pdf.text(statusConfig[p.status]?.label || p.status, xPos + 1, yPos);
 
       yPos += 5;
@@ -565,6 +573,14 @@ export function PeriodosAquisitivosTab() {
             ) : null}
           </TableCell>
           <TableCell className="font-medium">{p.colaboradorNome}</TableCell>
+          <TableCell className="whitespace-nowrap">
+            <Badge variant="outline" className={`${st.color} gap-1`}>
+              {st.icon}{st.label}
+            </Badge>
+            {hasManualQuit && (
+              <span className="text-xs text-muted-foreground ml-1">(manual)</span>
+            )}
+          </TableCell>
           <TableCell>{p.setorNome}</TableCell>
           <TableCell className="text-sm">{formatDate(p.periodoInicio)} a {formatDate(p.periodoFim)}</TableCell>
           <TableCell className="text-sm">{formatDate(p.concessivoInicio)} a {formatDate(p.concessivoFim)}</TableCell>
@@ -585,17 +601,10 @@ export function PeriodosAquisitivosTab() {
               </TooltipProvider>
             ) : "—"}
           </TableCell>
+          <TableCell className="text-center">{p.diasProgramados > 0 ? p.diasProgramados : "—"}</TableCell>
           <TableCell className="text-center">{p.diasVendidos > 0 ? p.diasVendidos : "—"}</TableCell>
           <TableCell className="text-center">{p.diasAntecipados || "—"}</TableCell>
           <TableCell className="text-center font-bold">{p.saldo}{p.diasReservados > 0 && <p className="text-xs font-normal text-muted-foreground">{p.diasReservados}d reservados como crédito</p>}</TableCell>
-          <TableCell>
-            <Badge variant="outline" className={`${st.color} gap-1`}>
-              {st.icon}{st.label}
-            </Badge>
-            {hasManualQuit && (
-              <span className="text-xs text-muted-foreground ml-1">(manual)</span>
-            )}
-          </TableCell>
           <TableCell className="text-center">
             {hasManualQuit ? (
               <TooltipProvider>
@@ -642,6 +651,9 @@ export function PeriodosAquisitivosTab() {
         <TableHead className="cursor-pointer select-none" onClick={() => handleSort("nome")}>
           Colaborador <ArrowUpDown className="inline h-3 w-3 ml-1" />
         </TableHead>
+        <TableHead className="cursor-pointer select-none" onClick={() => handleSort("status")}>
+          Status <ArrowUpDown className="inline h-3 w-3 ml-1" />
+        </TableHead>
         <TableHead>Setor</TableHead>
         <TableHead className="cursor-pointer select-none" onClick={() => handleSort("periodo")}>
           Período Aquisitivo <ArrowUpDown className="inline h-3 w-3 ml-1" />
@@ -649,13 +661,11 @@ export function PeriodosAquisitivosTab() {
         <TableHead>Período Concessivo</TableHead>
         <TableHead className="text-center">Direito</TableHead>
         <TableHead className="text-center">Gozados</TableHead>
+        <TableHead className="text-center">Programados</TableHead>
         <TableHead className="text-center">Vendidos</TableHead>
         <TableHead className="text-center">Antecipados</TableHead>
         <TableHead className="text-center cursor-pointer select-none" onClick={() => handleSort("saldo")}>
           Saldo <ArrowUpDown className="inline h-3 w-3 ml-1" />
-        </TableHead>
-        <TableHead className="cursor-pointer select-none" onClick={() => handleSort("status")}>
-          Status <ArrowUpDown className="inline h-3 w-3 ml-1" />
         </TableHead>
         <TableHead className="text-center">Ações</TableHead>
       </TableRow>
@@ -665,7 +675,7 @@ export function PeriodosAquisitivosTab() {
   return (
     <div className="space-y-6">
       {/* Stats — clicáveis: aplicam filtro de status e mudam a sub-aba */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
         <button type="button" onClick={() => handleStatCardClick("all")} className="text-left">
           <Card className={cn("transition-all hover:shadow-md hover:border-primary/40", statusFilter === "all" && "ring-2 ring-primary/40")}>
             <CardContent className="pt-4 pb-4">
@@ -679,6 +689,14 @@ export function PeriodosAquisitivosTab() {
             <CardContent className="pt-4 pb-4">
               <div className="text-sm font-medium text-green-600">Quitados</div>
               <div className="text-2xl font-bold text-green-600">{stats.quitado}</div>
+            </CardContent>
+          </Card>
+        </button>
+        <button type="button" onClick={() => handleStatCardClick("programado")} className="text-left">
+          <Card className={cn("border-purple-500/20 transition-all hover:shadow-md hover:border-purple-500/60", statusFilter === "programado" && "ring-2 ring-purple-500/40")}>
+            <CardContent className="pt-4 pb-4">
+              <div className="text-sm font-medium text-purple-600">Programados</div>
+              <div className="text-2xl font-bold text-purple-600">{stats.programado}</div>
             </CardContent>
           </Card>
         </button>
@@ -722,7 +740,7 @@ export function PeriodosAquisitivosTab() {
           <TabsTrigger value="pendentes" className="gap-2">
             <Clock className="h-4 w-4" />
             Pendentes
-            <Badge variant="secondary" className="ml-1">{stats.pendente + stats.a_vencer + stats.parcial + stats.vencido}</Badge>
+            <Badge variant="secondary" className="ml-1">{stats.pendente + stats.a_vencer + stats.parcial + stats.vencido + stats.programado}</Badge>
           </TabsTrigger>
           <TabsTrigger value="quitados" className="gap-2">
             <CheckCircle2 className="h-4 w-4" />
@@ -731,6 +749,9 @@ export function PeriodosAquisitivosTab() {
           </TabsTrigger>
         </TabsList>
       </Tabs>
+      <p className="text-sm text-muted-foreground">
+        <strong className="text-foreground">Programado</strong>: as férias já estão agendadas e reservam o saldo, mas ainda não começaram — por isso os dias aparecem em “Programados”, não em “Gozados”. O período só passa para <strong className="text-foreground">Quitado</strong> quando as férias começam ou quando há quitação manual.
+      </p>
 
       {/* Filters */}
       <Card>
@@ -755,6 +776,7 @@ export function PeriodosAquisitivosTab() {
                   <SelectItem value="quitado">Quitado</SelectItem>
                 ) : (
                   <>
+                    <SelectItem value="programado">Programado</SelectItem>
                     <SelectItem value="parcial">Parcial</SelectItem>
                     <SelectItem value="pendente">Pendente</SelectItem>
                     <SelectItem value="a_vencer">A Vencer</SelectItem>
@@ -828,7 +850,7 @@ export function PeriodosAquisitivosTab() {
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <div className="overflow-x-auto">
-                      <Table>
+                      <Table className="[&_td]:px-2 [&_th]:px-2">
                         {tableHeader}
                         <TableBody>
                           {renderTableRows(group.items)}
@@ -842,7 +864,7 @@ export function PeriodosAquisitivosTab() {
           ) : (
             // Simple paginated table when year filter is active
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="[&_td]:px-2 [&_th]:px-2">
                 {tableHeader}
                 <TableBody>
                   {renderTableRows(pagination.paginatedItems)}

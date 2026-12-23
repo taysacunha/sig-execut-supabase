@@ -168,3 +168,9 @@
 - [x] Botão Gerar PDF com seleção de colaboradores, modelos resumido (em aberto, com Quitado / Sem pendências) e detalhado (lançamentos com status).
 - [x] 294 testes aprovados, tela e PDFs conferidos no navegador com dados simulados; 2,5h em /dev.
 - [ ] Conferir o PDF com os lançamentos reais na conta da Rhanna — sessão externa indisponível para meus testes.
+
+## Períodos programados e quitação de débitos por dia
+- [x] Períodos Aquisitivos: separar dias Programados de Gozados e criar o status Programado (junto dos Pendentes, com selo, card e filtro); Status ao lado do nome.
+- [x] Horas e baixas: botão "Quitar débitos do dia" com seleção de um, vários ou todos, alerta de horas diferentes e confirmação; só débitos.
+- [x] Testes das regras e conferência no navegador (computador e celular) com dados simulados; registrar em /dev.
+- [ ] Conferir a quitação em lote gravando de verdade na conta da Rhanna — sessão externa indisponível para meus testes.

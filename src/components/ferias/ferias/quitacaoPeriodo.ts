@@ -1,4 +1,4 @@
-export type StatusPeriodo = "quitado" | "parcial" | "pendente" | "a_vencer" | "vencido";
+export type StatusPeriodo = "quitado" | "programado" | "parcial" | "pendente" | "a_vencer" | "vencido";
 
 export function podeQuitarPeriodo(p: { status: StatusPeriodo; saldo: number }) {
   return p.status !== "quitado" && p.saldo > 0;

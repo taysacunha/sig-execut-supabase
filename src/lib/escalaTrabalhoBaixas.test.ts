@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distribuirBaixa, resumoHoras } from "./escalaTrabalhoBaixas";
+import { diasComPendencia, distribuirBaixa, gruposPorQuantidade, pendenciasDoDia, resumoHoras } from "./escalaTrabalhoBaixas";
 import type { BaixaHoras, HoraLancada, QuitacaoHe } from "./escalaTrabalhoHoras";
 const h = (id: string, dia: string, minutos: number, natureza = "credito") => ({ id, dia, minutos, natureza, status: "ativo", colaborador_id: "c1", created_at: `${dia}T12:00:00Z` } as HoraLancada);
 const sabado = h("h1", "2026-12-05", 180); const extra = h("h2", "2026-12-11", 120);
@@ -36,5 +36,27 @@ describe("totais com origens individuais preservadas", () => {
     const credito = h("c", "2026-12-05", 1200); const debito = h("d", "2026-12-11", 960, "debito");
     const baixas = [b("c", 960), b("d", 960)];
     expect(resumoHoras([credito, debito], baixas)).toMatchObject({ credito: 240, debito: 0, liquido: 240 });
+  });
+});
+
+describe("quitação em lote dos débitos de um dia", () => {
+  const d = (id: string, colaborador: string, dia: string, minutos: number, extra: Partial<HoraLancada> = {}) => ({ ...h(id, dia, minutos, "debito"), colaborador_id: colaborador, ...extra } as HoraLancada);
+  const horas = [d("a1", "ana", "2026-12-14", 60), d("a2", "ana", "2026-12-14", 30), d("a0", "ana", "2026-12-10", 120), d("b1", "bia", "2026-12-14", 40),
+    d("c1", "caio", "2026-12-14", 60), d("e1", "eva", "2026-12-14", 60, { status: "estornado" }), { ...d("f1", "fabio", "2026-12-14", 60), natureza: "credito" } as HoraLancada];
+  it("lista só os débitos do dia escolhido, somando os lançamentos da mesma pessoa e sem tocar em dias anteriores", () => {
+    const r = pendenciasDoDia(horas, [], "2026-12-14");
+    expect(r.map(p => [p.colaborador, p.minutos])).toEqual([["ana", 90], ["bia", 40], ["caio", 60]]);
+    expect(r[0].origens.map(o => o.origem.id)).toEqual(["a1", "a2"]);
+  });
+  it("desconta o que já foi baixado e omite quem já está zerado", () => {
+    const r = pendenciasDoDia(horas, [b("a1", 60), b("b1", 40), b("c1", 15, { id: "b3" })], "2026-12-14");
+    expect(r.map(p => [p.colaborador, p.minutos])).toEqual([["ana", 30], ["caio", 45]]);
+  });
+  it("horas diferentes entre os selecionados formam mais de um grupo; iguais formam um só", () => {
+    expect(gruposPorQuantidade(pendenciasDoDia(horas, [], "2026-12-14"))).toEqual([{ minutos: 90, colaboradores: ["ana"] }, { minutos: 60, colaboradores: ["caio"] }, { minutos: 40, colaboradores: ["bia"] }]);
+    expect(gruposPorQuantidade([{ colaborador: "ana", minutos: 60 }, { colaborador: "caio", minutos: 60 }])).toHaveLength(1);
+  });
+  it("oferece apenas os dias que ainda têm débito em aberto", () => {
+    expect(diasComPendencia(horas, [b("a0", 120)])).toEqual([{ dia: "2026-12-14", colaboradores: 3 }]);
   });
 });
