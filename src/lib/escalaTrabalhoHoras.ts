@@ -6,7 +6,7 @@ export type BaixaHoras = Database["public"]["Tables"]["escala_trabalho_baixas"][
 export type QuitacaoHe = Database["public"]["Tables"]["escala_trabalho_quitacoes_he"]["Row"];
 
 export const MOTIVOS_DEBITO = [
-  { valor: "atestado_medico", nome: "Atestado médico" },
+  { valor: "compensacao", nome: "Compensação" },
   { valor: "consulta_medica", nome: "Consulta médica" },
   { valor: "falta", nome: "Falta" },
   { valor: "outros", nome: "Outros" },

@@ -1,0 +1,3 @@
+INSERT INTO public.dev_tracker_log (occurred_on,system_name,title,description,change_type,hours,source)
+SELECT '2026-12-23','ferias','Escala de Trabalho: substituir Atestado médico por Compensação','Motivo de débito atualizado na lista compartilhada, restrição da tabela e validação de edição. Nenhum registro existente com atestado médico. Testes de lançamento e edição com permissões e rollback aprovados; 304 testes automatizados aprovados. Afastamentos, perdas de folga e cálculos preservados.','ajuste',0.5,'lovable'
+WHERE NOT EXISTS (SELECT 1 FROM public.dev_tracker_log WHERE occurred_on='2026-12-23' AND title='Escala de Trabalho: substituir Atestado médico por Compensação');

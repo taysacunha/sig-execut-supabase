@@ -174,3 +174,7 @@
 - [x] Horas e baixas: botão "Quitar débitos do dia" com seleção de um, vários ou todos, alerta de horas diferentes e confirmação; só débitos.
 - [x] Testes das regras e conferência no navegador (computador e celular) com dados simulados; registrar em /dev.
 - [ ] Conferir a quitação em lote gravando de verdade na conta da Rhanna — sessão externa indisponível para meus testes.
+
+## Motivo Compensação nos lançamentos de horas
+- [x] Substituir Atestado médico por Compensação na lista compartilhada e nas validações de lançamento/edição, sem alterar afastamentos ou cálculos.
+- [x] Validar lançamento/edição e recusa de atestado no banco com reversão dos dados, 304 testes aprovados e registro de 0,5h em /dev.

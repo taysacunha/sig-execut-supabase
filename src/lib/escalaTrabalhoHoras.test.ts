@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  expandirColaboradores, minutosDeCampos, minutosRestantes, motivosBaixaPara, primeiroDiaMes, sugestaoDePresenca, totaisQuitacao, valorHoraExtra,
+  expandirColaboradores, minutosDeCampos, minutosRestantes, motivosBaixaPara, MOTIVOS_DEBITO, primeiroDiaMes, sugestaoDePresenca, totaisQuitacao, valorHoraExtra,
   type BaixaHoras, type HoraLancada,
 } from "./escalaTrabalhoHoras";
 import type { GrupoMembro } from "./escalaTrabalhoGrupos";
@@ -9,6 +9,9 @@ const origem = (dados: Partial<HoraLancada> = {}) => ({ id: "h1", status: "ativo
 const baixa = (dados: Partial<BaixaHoras> = {}) => ({ id: "b1", origem_id: "h1", status: "ativo", minutos: 120, quitacao_id: null, valor_total: null, ...dados } as BaixaHoras);
 
 describe("lançamento manual de horas", () => {
+  it("permite compensação e não oferece atestado médico como dívida a compensar", () => {
+    expect(MOTIVOS_DEBITO.map(m => m.valor)).toEqual(["compensacao", "consulta_medica", "falta", "outros"]);
+  });
   it("converte 8h em 480 minutos e aceita minutos fracionados", () => {
     expect(minutosDeCampos("8", "0")).toBe(480);
     expect(minutosDeCampos("1", "30")).toBe(90);

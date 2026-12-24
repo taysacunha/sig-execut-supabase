@@ -25,7 +25,7 @@ BEGIN
   falhou:=false;
   BEGIN PERFORM public.escala_trabalho_alocar_individual(gen_random_uuid(),s2,c3); EXCEPTION WHEN raise_exception THEN falhou:=true; END;
   IF NOT falhou THEN RAISE EXCEPTION 'Alocação durante férias antecipadas foi aceita'; END IF;
-  FOREACH motivo IN ARRAY ARRAY['atestado_medico','consulta_medica','falta','outros'] LOOP
+  FOREACH motivo IN ARRAY ARRAY['compensacao','consulta_medica','falta','outros'] LOOP
    PERFORM public.escala_trabalho_lancar_lote(gen_random_uuid(),ARRAY[c2],'2096-11-01','debito',1,motivo,'Teste dos motivos aprovados');
   END LOOP;
   IF (SELECT count(*) FROM public.escala_trabalho_horas WHERE colaborador_id=c2)<>4 THEN RAISE EXCEPTION 'Motivos de débito aprovados não foram aceitos'; END IF;
