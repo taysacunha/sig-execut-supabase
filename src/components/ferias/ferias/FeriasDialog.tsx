@@ -63,6 +63,8 @@ import { sugestoesCadastro } from "@/lib/feriasSugestoesCadastro";
 import { mesesSeguidos, descricaoMesesSeguidos } from "@/lib/feriasMesesSeguidos";
 import { lerRegrasInicio } from "@/lib/feriasRegrasInicio";
 import { fetchFeriados, fetchRules } from "@/lib/vacationGenerator";
+import { PeriodoUnicoSection } from "./PeriodoUnicoSection";
+import { camposPeriodoUnico, diasGozoUnico, fimPeriodoUnico, validarPeriodoUnico, vendaUnico } from "@/lib/feriasPeriodoUnico";
 
 // Aceita data vazia OU com ano entre 1990 e 2100 (evita erro de digitação tipo "0225")
 const isReasonableDate = (s: string | undefined | null) => {
@@ -328,9 +330,17 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   // ===== Cancelamento do 2º período (ex.: desligamento) =====
   // Não transforma o cadastro em exceção — as regras/datas seguem como padrão.
   const [q2Cancelado, setQ2Cancelado] = useState(false);
-  // ===== Exceção das exceções: 30 dias direto (período único enviado ao contador) =====
+  // ===== 30 dias direto (período único enviado ao contador), em Padrão ou em Exceção =====
   const [periodoUnico, setPeriodoUnico] = useState(false);
-  const [periodoUnicoJustificativa, setPeriodoUnicoJustificativa] = useState("");
+  const [unicoVende, setUnicoVende] = useState(false);
+  const [unicoDias, setUnicoDias] = useState(0);
+  // Gozo interno em datas diferentes das oficiais (só em Exceção); null = mesmas datas do contador
+  const [unicoGozo, setUnicoGozo] = useState<GozoPeriodo[] | null>(null);
+  const [unicoDiasSalvos, setUnicoDiasSalvos] = useState(0);
+  const unicoVendidos = unicoVende ? vendaUnico(unicoDias) : 0;
+  const diasQ1Oficial = periodoUnico ? diasGozoUnico(unicoVendidos) : 15;
+  // Com retorno antecipado ativo, o gozo interno só muda desfazendo o retorno.
+  const retornoAtivo = !!ferias && retornos.some(r => r.ferias_id === ferias.id && r.status === "ativo");
   const [q2CancMotivo, setQ2CancMotivo] = useState("");
   const [q2CancJustificativa, setQ2CancJustificativa] = useState("");
   const [q2CancDialogOpen, setQ2CancDialogOpen] = useState(false);
@@ -383,13 +393,22 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       setQ2Cancelado(false);
       form.setValue("quinzena2_inicio", "");
       form.setValue("quinzena2_fim", "");
-      form.setValue("opcao_adicional", "nenhum");
-      form.setValue("dias_vendidos", 0);
+      // A venda já escolhida acompanha, dentro do limite do período único.
+      const vendidos = form.getValues("opcao_adicional") === "vender" || excecaoTipo === "vender" ? vendaUnico(form.getValues("dias_vendidos")) : 0;
+      setUnicoVende(vendidos > 0);
+      setUnicoDias(vendidos);
+      setUnicoGozo(null);
+    } else if (form.getValues("excecao_motivo") === "periodo_unico_30") {
+      form.setValue("excecao_motivo", "");
     }
-    const ini = form.getValues("quinzena1_inicio");
-    if (ini) {
-      try { form.setValue("quinzena1_fim", format(addDays(parseISO(ini), on ? 29 : 14), "yyyy-MM-dd")); } catch { /* ignore */ }
-    }
+    // A distribuição 15 + 15 e a do período único não se misturam.
+    form.setValue("opcao_adicional", "nenhum");
+    form.setValue("dias_vendidos", 0);
+    setExcecaoTipo(null);
+    setExcDistribuicaoTipo("");
+    setExcDiasVendidos(0);
+    setExcQuinzenaVenda(1);
+    setExcPeriodos([]);
   };
 
   const bloqueioPeriodoUnico = !!ferias?.enviado_contador_q2 || (!!ferias?.enviado_contador_q1 && !ferias?.periodo_unico);
@@ -399,19 +418,13 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         <div className="space-y-0.5">
           <p className="text-sm font-medium">30 dias direto</p>
           <p className="text-xs text-muted-foreground">
-            Envia ao contador um único período de 30 dias corridos, sem 2º período e sem venda de dias. Fica registrado como exceção com justificativa.
+            Envia ao contador um único período, sem 2º período: 30 dias corridos, menos os vendidos (até 10). Vale para Padrão e para Exceção.
           </p>
         </div>
         <Switch checked={periodoUnico} onCheckedChange={togglePeriodoUnico} disabled={bloqueioPeriodoUnico} aria-label="30 dias direto" />
       </div>
       {bloqueioPeriodoUnico && !periodoUnico && (
         <p className="text-xs text-muted-foreground">Indisponível: período já enviado ao contador.</p>
-      )}
-      {periodoUnico && (
-        <div className="space-y-1">
-          <Label className="text-xs">Justificativa *</Label>
-          <Textarea value={periodoUnicoJustificativa} onChange={(e) => setPeriodoUnicoJustificativa(e.target.value)} placeholder="Motivo da autorização dos 30 dias direto" rows={2} />
-        </div>
       )}
     </div>
   );
@@ -463,6 +476,14 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     const intervals: { start: Date; end: Date }[] = [];
     const shouldSkipConsumedQ1 = q1JaGozada;
 
+    if (periodoUnico) {
+      if (shouldSkipConsumedQ1) return intervals;
+      const internos = data.is_excecao ? (unicoGozo || []).filter(p => p.data_inicio && p.data_fim) : [];
+      if (internos.length > 0) return internos.map(p => ({ start: parseISO(p.data_inicio), end: parseISO(p.data_fim) }));
+      const fim = fimPeriodoUnico(data.quinzena1_inicio, unicoVendidos);
+      return fim ? [{ start: parseISO(data.quinzena1_inicio), end: parseISO(fim) }] : intervals;
+    }
+
     // Venda estruturada (com sub-períodos): usada tanto na exceção quanto no
     // modo padrão quando o gestor opta por distribuir o gozo.
     if (excecaoTipo === "vender" && excPeriodos.length > 0) {
@@ -503,7 +524,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     if (!shouldSkipConsumedQ1 && data.quinzena1_inicio && data.quinzena1_fim) intervals.push({ start: parseISO(data.quinzena1_inicio), end: parseISO(data.quinzena1_fim) });
     if (data.quinzena2_inicio && data.quinzena2_fim) intervals.push({ start: parseISO(data.quinzena2_inicio), end: parseISO(data.quinzena2_fim) });
     return intervals;
-  }, [q1JaGozada, excecaoTipo, excPeriodos]);
+  }, [q1JaGozada, excecaoTipo, excPeriodos, periodoUnico, unicoGozo, unicoVendidos]);
 
   const isResettingRef = useRef(false);
 
@@ -527,11 +548,11 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     if (isResettingRef.current) return;
     if (q1Inicio) {
       try {
-        const endDate = addDays(parseISO(q1Inicio), periodoUnico ? 29 : 14);
+        const endDate = addDays(parseISO(q1Inicio), diasQ1Oficial - 1);
         form.setValue("quinzena1_fim", format(endDate, "yyyy-MM-dd"));
       } catch { /* ignore */ }
     }
-  }, [q1Inicio, periodoUnico]);
+  }, [q1Inicio, diasQ1Oficial]);
 
   useEffect(() => {
     if (isResettingRef.current) return;
@@ -679,7 +700,9 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       // Respeita o que foi salvo: venda padrão (<= 10 dias) não é exceção.
       const inferredIsExcecao = !!(ferias.is_excecao || (hasFlexible && !hasVenda));
       let opcao: "nenhum" | "vender" | "gozo_diferente" = "nenhum";
-      if (hasVenda) opcao = "vender";
+      // Os 30 dias direto têm venda e gozo próprios, fora da distribuição 15 + 15.
+      if (ferias.periodo_unico) opcao = "nenhum";
+      else if (hasVenda) opcao = "vender";
       else if (hasGozo) opcao = "gozo_diferente";
 
       const isStdSale = hasVenda && (ferias.dias_vendidos || 0) <= 10;
@@ -699,7 +722,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         gozo_quinzena1_fim: hasGozo ? (ferias.gozo_quinzena1_fim || "") : "",
         gozo_quinzena2_inicio: hasGozo ? (ferias.gozo_quinzena2_inicio || "") : "",
         gozo_quinzena2_fim: hasGozo ? (ferias.gozo_quinzena2_fim || "") : "",
-        dias_vendidos: ferias.dias_vendidos || 0,
+        dias_vendidos: ferias.periodo_unico ? 0 : ferias.dias_vendidos || 0,
         quinzena_venda: qv,
         gozo_venda_inicio: isStdSale ? (qv === 1 ? (ferias.gozo_quinzena1_inicio || "") : (ferias.gozo_quinzena2_inicio || "")) : "",
         gozo_venda_fim: isStdSale ? (qv === 1 ? (ferias.gozo_quinzena1_fim || "") : (ferias.gozo_quinzena2_fim || "")) : "",
@@ -743,7 +766,10 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     setGozoDateError(null);
     setQ2Cancelado(!!ferias?.q2_cancelado);
     setPeriodoUnico(!!ferias?.periodo_unico);
-    setPeriodoUnicoJustificativa(ferias?.periodo_unico ? (ferias?.excecao_justificativa || "") : "");
+    setUnicoVende(!!ferias?.periodo_unico && !!ferias?.vender_dias);
+    setUnicoDias(ferias?.periodo_unico ? vendaUnico(ferias?.dias_vendidos) : 0);
+    setUnicoGozo(null);
+    setUnicoDiasSalvos(0);
     setQ2CancMotivo(ferias?.q2_cancelamento_motivo || "");
     setQ2CancJustificativa(ferias?.q2_cancelamento_justificativa || "");
     setQ2CancDialogMotivo(ferias?.q2_cancelamento_motivo || "desligamento");
@@ -769,7 +795,21 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
           const byDate = (a.data_inicio || "").localeCompare(b.data_inicio || "");
           return byDate !== 0 ? byDate : (a.numero || 0) - (b.numero || 0);
         });
-        if (loaded.length > 0) {
+        if (ferias.periodo_unico) {
+          const salvos: GozoPeriodo[] = loaded.map((p: any) => ({ id: p.id, dias: p.dias, data_inicio: p.data_inicio, data_fim: p.data_fim, referencia_periodo: p.referencia_periodo ?? 1, tipo: "gozo_diferente" }));
+          // Gozo ajustado por crédito fica só no registro principal, sem linhas próprias.
+          if (salvos.length === 0 && ferias.gozo_diferente && ferias.gozo_quinzena1_inicio && ferias.gozo_quinzena1_fim) {
+            salvos.push({ id: crypto.randomUUID(), dias: differenceInDays(parseISO(ferias.gozo_quinzena1_fim), parseISO(ferias.gozo_quinzena1_inicio)) + 1, data_inicio: ferias.gozo_quinzena1_inicio, data_fim: ferias.gozo_quinzena1_fim, referencia_periodo: 1, tipo: "gozo_diferente" });
+          }
+          setUnicoGozo(salvos.length > 0 ? salvos : null);
+          setUnicoDiasSalvos(salvos.reduce((s, p) => s + p.dias, 0));
+          setOriginalPeriodos(loaded.length > 0 ? salvos : []);
+          setExcecaoTipo(null);
+          setExcDistribuicaoTipo("");
+          setExcDiasVendidos(0);
+          setExcPeriodos([]);
+          setExcQuinzenaVenda(1);
+        } else if (loaded.length > 0) {
           // Infer excecaoTipo from periodo data
           const tipos = [...new Set(loaded.map((p: any) => p.tipo))];
           const inferredTipo: "vender" | "gozo_diferente" | null = 
@@ -1241,7 +1281,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, ferias?.id, JSON.stringify(watchedFields), JSON.stringify(excPeriodos)]);
+  }, [open, ferias?.id, JSON.stringify(watchedFields), JSON.stringify(excPeriodos), JSON.stringify(unicoGozo)]);
 
   const { data: regrasFerias } = useQuery({ queryKey: ["ferias-regras-cadastro"], queryFn: fetchRules, enabled: open });
   const { data: feriadosFerias } = useQuery({ queryKey: ["ferias-feriados-cadastro"], queryFn: fetchFeriados, enabled: open });
@@ -1250,7 +1290,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   const periodosSeguidos = !periodoUnico && !q2Cancelado && mesesSeguidos(q1Inicio, q2Inicio);
   // Sugestões só no cadastro simples; com gozo distribuído, as datas de ausência são outras.
   const sugestoesDatas = useMemo(() => {
-    if (excecaoTipo || !q1Inicio || !q1Fim || (conflicts.length === 0 && !periodosSeguidos)) return [];
+    if (excecaoTipo || (periodoUnico && isExcecao && unicoGozo) || !q1Inicio || !q1Fim || (conflicts.length === 0 && !periodosSeguidos)) return [];
     return sugestoesCadastro({
       q1: { inicio: q1Inicio, fim: q1Fim },
       q2: q2Inicio && q2Fim && !q2Cancelado ? { inicio: q2Inicio, fim: q2Fim } : null,
@@ -1262,7 +1302,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       bloqueado2: !!ferias?.enviado_contador_q2,
       periodoUnico,
     });
-  }, [excecaoTipo, q1Inicio, q1Fim, q2Inicio, q2Fim, q2Cancelado, conflicts.length, periodosSeguidos, ocupadosSetor, selectedColab?.data_admissao, regrasFerias, feriadosFerias, ferias?.enviado_contador_q1, ferias?.enviado_contador_q2, q1JaGozada, periodoUnico]);
+  }, [excecaoTipo, q1Inicio, q1Fim, q2Inicio, q2Fim, q2Cancelado, conflicts.length, periodosSeguidos, ocupadosSetor, selectedColab?.data_admissao, regrasFerias, feriadosFerias, ferias?.enviado_contador_q1, ferias?.enviado_contador_q2, q1JaGozada, periodoUnico, isExcecao, unicoGozo]);
 
   const aplicarSugestao = (periodo: 1 | 2, inicio: string) => {
     form.setValue(periodo === 1 ? "quinzena1_inicio" : "quinzena2_inicio", inicio, { shouldDirty: true, shouldValidate: true });
@@ -1581,17 +1621,12 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       };
 
       if (periodoUnico) {
-        Object.assign(payload, {
-          quinzena1_fim: format(addDays(parseISO(data.quinzena1_inicio), 29), "yyyy-MM-dd"),
-          quinzena2_inicio: null, quinzena2_fim: null,
-          q2_cancelado: false, q2_cancelamento_motivo: null, q2_cancelamento_justificativa: null,
-          q2_cancelado_em: null, q2_cancelado_por: null,
-          gozo_diferente: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_diferente : false, gozo_flexivel: false, distribuicao_tipo: null,
-          gozo_quinzena1_inicio: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_quinzena1_inicio : null, gozo_quinzena1_fim: retornos.some(r => r.ferias_id === ferias?.id && r.status === "ativo") ? ferias.gozo_quinzena1_fim : null, gozo_quinzena2_inicio: null, gozo_quinzena2_fim: null,
-          vender_dias: false, dias_vendidos: null, quinzena_venda: null, dias_vendidos_q1: null, dias_vendidos_q2: null,
-          is_excecao: true, excecao_motivo: "periodo_unico_30", excecao_justificativa: periodoUnicoJustificativa.trim(),
-        });
-        return { payload, gozoFlexivel: false };
+        const campos = camposPeriodoUnico({ inicio: data.quinzena1_inicio, excecao: data.is_excecao, justificativa: data.excecao_justificativa, vende: unicoVende, diasVendidos: unicoDias, gozoInterno: unicoGozo });
+        Object.assign(payload, campos, retornoAtivo ? {
+          gozo_diferente: ferias.gozo_diferente, gozo_flexivel: ferias.gozo_flexivel, distribuicao_tipo: ferias.distribuicao_tipo,
+          gozo_quinzena1_inicio: ferias.gozo_quinzena1_inicio, gozo_quinzena1_fim: ferias.gozo_quinzena1_fim,
+        } : {});
+        return { payload, gozoFlexivel: !!payload.gozo_flexivel };
       }
 
       return { payload, gozoFlexivel };
@@ -1627,10 +1662,13 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         savedFerias = inserted;
       }
 
-      if (gozoFlexivel && excPeriodos.length > 0) {
+      const linhasGozo = periodoUnico ? (unicoGozo || []) : excPeriodos;
+      if (periodoUnico && retornoAtivo) {
+        // O gozo interno está vinculado ao crédito do retorno antecipado: permanece como está.
+      } else if (gozoFlexivel && linhasGozo.length > 0) {
         const { error: removeError } = await supabase.from("ferias_gozo_periodos" as any).delete().eq("ferias_id", feriasId);
         if (removeError) throw removeError;
-        const periodosPayload = excPeriodos
+        const periodosPayload = linhasGozo
           .filter(p => p.data_inicio && p.data_fim && p.dias > 0)
           .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
           .map((p, idx) => ({
@@ -1734,51 +1772,15 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       }
     }
     return conflicts;
-  }, [afastamentos, buildNewVacationIntervals, q1Inicio, q1Fim, q2Inicio, q2Fim, opcaoAdicional, diasVendidos, quinzenaVendaEfetiva, gozoVendaInicio, gozoVendaFim, form]);
+  }, [afastamentos, buildNewVacationIntervals, q1Inicio, q1Fim, q2Inicio, q2Fim, opcaoAdicional, diasVendidos, quinzenaVendaEfetiva, gozoVendaInicio, gozoVendaFim, isExcecao, form]);
 
-  const onSubmit = (data: FeriasFormData) => {
-    if (periodoUnico) {
-      if (periodoUnicoJustificativa.trim().length < 10) {
-        toast.error("Informe a justificativa (mín. 10 caracteres) para os 30 dias direto.");
-        return;
-      }
-      if (ferias?.enviado_contador_q1 && !ferias?.periodo_unico) {
-        toast.error("O 1º período já foi enviado ao contador. Regularize o envio antes de converter para 30 dias direto.");
-        return;
-      }
-      if (ferias?.enviado_contador_q2) {
-        toast.error("O 2º período já foi enviado ao contador. Não é possível converter para 30 dias direto.");
-        return;
-      }
-      const d30 = { ...data, quinzena2_inicio: "", quinzena2_fim: "", opcao_adicional: "nenhum" as const, dias_vendidos: 0 };
-      if (isEditing && ferias) {
-        const { payload } = buildPayloadCore(d30);
-        const diff = diffFerias(ferias, payload, originalPeriodos, []);
-        if (diff.rows.length > 0 || diff.periodosMudaram) {
-          setPendingData(d30);
-          setPendingDiff(diff);
-          setConfirmOpen(true);
-          return;
-        }
-      }
-      executeSave(d30);
-      return;
-    }
-    const periodoVendaAtual = excecaoTipo === "vender" ? excQuinzenaVenda : data.quinzena_venda;
-    const vendaAtiva = data.opcao_adicional === "vender" || excecaoTipo === "vender";
-    const splitEnvolvido = periodoVendaAtual === 3 || ferias?.quinzena_venda === 3;
-    const alocacaoAlterada = splitEnvolvido && isEditing && (periodoVendaAtual !== ferias?.quinzena_venda || data.dias_vendidos !== ferias?.dias_vendidos || !vendaAtiva);
-    const erroVenda = validarVendaDividida({ periodo: vendaAtiva ? periodoVendaAtual : null, dias: (excecaoTipo === "vender" ? excDiasVendidos : data.dias_vendidos) || 0, q1Bloqueado: q1BloqueadoParaVenda, q2Cancelado, q2Inicio: data.quinzena2_inicio, q2Fim: data.quinzena2_fim, alocacaoAlterada, enviadoQ1: ferias?.enviado_contador_q1, enviadoQ2: ferias?.enviado_contador_q2 });
-    if (erroVenda) { toast.error(erroVenda); return; }
-    if (!q2Cancelado && !data.quinzena2_inicio) {
-      toast.error('Informe o 2º período ou use "Cancelar 2º período" com motivo e justificativa.');
-      return;
-    }
+  /** Avisa e devolve true quando as férias em Padrão só podem seguir como exceção. */
+  const exigeExcecao = (data: FeriasFormData): boolean => {
     const validation = validateVacation(data);
     if (validation.requiresException && !data.is_excecao && validation.exceptionReason === "conflito_setor") {
       // Conflito com colega: mostra o conflito, as datas livres e a opção de seguir como exceção.
       setAvisoSalvar({ tipo: "conflito" });
-      return;
+      return true;
     }
     if (validation.requiresException && !data.is_excecao) {
       const motivoLabel: Record<string, string> = {
@@ -1793,8 +1795,50 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
         `${label} exige cadastro como exceção.${detalhes} Clique em "Exceção" no topo do formulário e preencha motivo + justificativa.`,
         { duration: 6000 }
       );
+      return true;
+    }
+    return false;
+  };
+
+  const onSubmit = (data: FeriasFormData) => {
+    if (periodoUnico) {
+      const erro = validarPeriodoUnico({ inicio: data.quinzena1_inicio, excecao: data.is_excecao, justificativa: data.excecao_justificativa, vende: unicoVende, diasVendidos: unicoDias, gozoInterno: retornoAtivo ? null : unicoGozo, diasInternosSalvos: unicoDiasSalvos });
+      if (erro) { toast.error(erro); return; }
+      if (ferias?.enviado_contador_q1 && !ferias?.periodo_unico) {
+        toast.error("O 1º período já foi enviado ao contador. Regularize o envio antes de converter para 30 dias direto.");
+        return;
+      }
+      if (ferias?.enviado_contador_q2) {
+        toast.error("O 2º período já foi enviado ao contador. Não é possível converter para 30 dias direto.");
+        return;
+      }
+      const d30 = { ...data, quinzena1_fim: fimPeriodoUnico(data.quinzena1_inicio, unicoVendidos), quinzena2_inicio: "", quinzena2_fim: "", opcao_adicional: "nenhum" as const, dias_vendidos: 0 };
+      // Em Padrão valem as mesmas travas das demais férias padrão.
+      if (!data.is_excecao) {
+        if (retornoAtivo && originalPeriodos.length > 0) {
+          toast.error("Há retorno antecipado com crédito vinculado ao gozo interno. Desfaça-o em Créditos / Débitos antes de mudar para Padrão.");
+          return;
+        }
+        if (exigeExcecao(d30)) return;
+        if (afastamentoConflicts.length > 0) {
+          toast.error("Férias conflitam com período de afastamento. Ajuste as datas antes de salvar.");
+          return;
+        }
+      }
+      concluirSalvar(d30);
       return;
     }
+    const periodoVendaAtual = excecaoTipo === "vender" ? excQuinzenaVenda : data.quinzena_venda;
+    const vendaAtiva = data.opcao_adicional === "vender" || excecaoTipo === "vender";
+    const splitEnvolvido = periodoVendaAtual === 3 || ferias?.quinzena_venda === 3;
+    const alocacaoAlterada = splitEnvolvido && isEditing && (periodoVendaAtual !== ferias?.quinzena_venda || data.dias_vendidos !== ferias?.dias_vendidos || !vendaAtiva);
+    const erroVenda = validarVendaDividida({ periodo: vendaAtiva ? periodoVendaAtual : null, dias: (excecaoTipo === "vender" ? excDiasVendidos : data.dias_vendidos) || 0, q1Bloqueado: q1BloqueadoParaVenda, q2Cancelado, q2Inicio: data.quinzena2_inicio, q2Fim: data.quinzena2_fim, alocacaoAlterada, enviadoQ1: ferias?.enviado_contador_q1, enviadoQ2: ferias?.enviado_contador_q2 });
+    if (erroVenda) { toast.error(erroVenda); return; }
+    if (!q2Cancelado && !data.quinzena2_inicio) {
+      toast.error('Informe o 2º período ou use "Cancelar 2º período" com motivo e justificativa.');
+      return;
+    }
+    if (exigeExcecao(data)) return;
     if (data.is_excecao && (!data.excecao_motivo || !data.excecao_justificativa)) {
       toast.error("Preencha o motivo e justificativa da exceção");
       return;
@@ -1838,7 +1882,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     // Em edição: exigir confirmação explícita mostrando "antes → depois".
     if (isEditing && ferias) {
       const { payload } = buildPayloadCore(data);
-      const diff = diffFerias(ferias, payload, originalPeriodos, payload.gozo_flexivel ? excPeriodos : []);
+      const diff = diffFerias(ferias, payload, originalPeriodos, periodoUnico && retornoAtivo ? originalPeriodos : payload.gozo_flexivel ? (periodoUnico ? unicoGozo || [] : excPeriodos) : []);
       if (diff.rows.length > 0 || diff.periodosMudaram) {
         setPendingData(data);
         setPendingDiff(diff);
@@ -1970,9 +2014,10 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                     <FormField control={form.control} name="excecao_motivo" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Motivo da exceção *</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select onValueChange={field.onChange} value={periodoUnico ? "periodo_unico_30" : field.value} disabled={periodoUnico}>
                           <FormControl><SelectTrigger><SelectValue placeholder="Selecione o motivo" /></SelectTrigger></FormControl>
                           <SelectContent>
+                            {periodoUnico && <SelectItem value="periodo_unico_30">30 dias direto (período único)</SelectItem>}
                             <SelectItem value="mes_bloqueado">Férias em janeiro/dezembro</SelectItem>
                             <SelectItem value="venda_acima_limite">Venda acima de 10 dias</SelectItem>
                             <SelectItem value="conflito_setor">Conflito de setor</SelectItem>
@@ -2140,7 +2185,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                       <FileCheck className="h-4 w-4" /> Enviado ao contador — Períodos oficiais
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">
-                      Datas oficiais de 15 dias que constarão no relatório enviado ao contador.
+                      Datas oficiais{periodoUnico ? "" : " de 15 dias"} que constarão no relatório enviado ao contador.
                       O gozo real (interno) é configurado abaixo.
                     </p>
                   </CardHeader>
@@ -2171,7 +2216,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                         <FormItem>
                           <FormLabel>Data de Fim (automático)</FormLabel>
                           <Input type="date" value={q1Fim} readOnly className="bg-muted cursor-not-allowed" />
-                          {q1Inicio && q1Fim && <p className="text-xs text-muted-foreground mt-1">{periodoUnico ? 30 : 15} dias a partir de {formatDateBR(q1Inicio)}</p>}
+                          {q1Inicio && q1Fim && <p className="text-xs text-muted-foreground mt-1">{diasQ1Oficial} dias a partir de {formatDateBR(q1Inicio)}</p>}
                         </FormItem>
                       </CardContent>
                     </Card>
@@ -2287,7 +2332,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                       <FormItem>
                         <FormLabel>Data de Fim (automático)</FormLabel>
                         <Input type="date" value={q1Fim} readOnly className="bg-muted cursor-not-allowed" />
-                        {q1Inicio && q1Fim && <p className="text-xs text-muted-foreground mt-1">{periodoUnico ? 30 : 15} dias a partir de {formatDateBR(q1Inicio)}</p>}
+                        {q1Inicio && q1Fim && <p className="text-xs text-muted-foreground mt-1">{diasQ1Oficial} dias a partir de {formatDateBR(q1Inicio)}</p>}
                       </FormItem>
                     </CardContent>
                   </Card>
@@ -2324,7 +2369,20 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
             <Separator />
 
             {/* SEÇÃO 3: Opções adicionais */}
-            {isExcecao ? (
+            {periodoUnico ? (
+              <PeriodoUnicoSection
+                excecao={isExcecao}
+                inicio={q1Inicio}
+                vende={unicoVende}
+                onVendeChange={setUnicoVende}
+                diasVendidos={unicoDias}
+                onDiasVendidosChange={setUnicoDias}
+                gozoInterno={unicoGozo}
+                onGozoInternoChange={setUnicoGozo}
+                vendaBloqueada={!!ferias?.periodo_unico && !!ferias?.enviado_contador_q1}
+                gozoBloqueado={retornoAtivo}
+              />
+            ) : isExcecao ? (
               <Card className="border-amber-500/40 bg-amber-500/5">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm flex items-center gap-2 text-amber-700 dark:text-amber-400">

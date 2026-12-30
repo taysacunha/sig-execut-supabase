@@ -31,6 +31,7 @@ interface Ferias {
   vender_dias?: boolean;
   dias_vendidos?: number | null;
   quinzena_venda?: number | null;
+  periodo_unico?: boolean | null;
   colaborador?: {
     nome: string;
     setor?: { id: string; nome: string } | null;
@@ -87,6 +88,8 @@ function getGozoIntervals(f: Ferias): GozoInterval[] {
   const out: GozoInterval[] = [];
   const q1s = parseISO(f.quinzena1_inicio);
   const q1e = parseISO(f.quinzena1_fim);
+  // Período único: o término oficial já exclui os dias vendidos.
+  if (f.periodo_unico) return [mk(q1s, q1e, venda)];
   if (venda > 0 && qV === 1) {
     const total = daysBetween(q1s, q1e);
     const goz = Math.max(0, total - venda);

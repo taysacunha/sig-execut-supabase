@@ -1,3 +1,4 @@
+import { vendaADescontar } from "@/lib/feriasPeriodoUnico";
 import { vendaContabilPorPeriodo } from "@/lib/feriasVenda";
 import { useState } from "react";
 import { getYearOptions } from "@/lib/dateUtils";
@@ -145,7 +146,7 @@ export function ContadorPDFGenerator() {
 
   const getDiasGozoSelecionado = (f: any) => {
     const { v1, v2 } = vendaContabilPorPeriodo(f);
-    const gozo1 = f.quinzena1_inicio && f.quinzena1_fim ? calcularDiasContador(f.quinzena1_inicio, f.quinzena1_fim, v1) : 0;
+    const gozo1 = f.quinzena1_inicio && f.quinzena1_fim ? calcularDiasContador(f.quinzena1_inicio, f.quinzena1_fim, vendaADescontar(f, v1)) : 0;
     const gozo2 = f.quinzena2_inicio && f.quinzena2_fim ? calcularDiasContador(f.quinzena2_inicio, f.quinzena2_fim, v2) : 0;
     return showingPeriodo1 ? gozo1 : showingPeriodo2 ? gozo2 : gozo1 + gozo2;
   };

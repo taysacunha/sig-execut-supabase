@@ -48,6 +48,7 @@ interface Ferias {
   dias_vendidos: number | null;
   vender_dias: boolean;
   quinzena_venda?: number | null;
+  periodo_unico?: boolean | null;
   origem: string | null;
   colaborador?: {
     nome: string;
@@ -105,6 +106,7 @@ export function CalendarioFeriasTab() {
           dias_vendidos,
           vender_dias,
           quinzena_venda,
+          periodo_unico,
           origem,
           colaborador:ferias_colaboradores!ferias_ferias_colaborador_id_fkey(
             nome,
@@ -290,8 +292,8 @@ export function CalendarioFeriasTab() {
     return {
       q1Start: parseISO(f.quinzena1_inicio),
       q1End: parseISO(f.quinzena1_fim),
-      q2Start: parseISO(f.quinzena2_inicio),
-      q2End: parseISO(f.quinzena2_fim),
+      q2Start: f.quinzena2_inicio ? parseISO(f.quinzena2_inicio) : null,
+      q2End: f.quinzena2_fim ? parseISO(f.quinzena2_fim) : null,
     };
   };
 
@@ -988,9 +990,8 @@ export function CalendarioFeriasTab() {
                   <Label className="text-muted-foreground">Período Contador</Label>
                   <p className="text-sm text-muted-foreground">
                     1ª: {format(parseISO(selectedFerias.quinzena1_inicio), "dd/MM")} -{" "}
-                    {format(parseISO(selectedFerias.quinzena1_fim), "dd/MM")} | 2ª:{" "}
-                    {format(parseISO(selectedFerias.quinzena2_inicio), "dd/MM")} -{" "}
-                    {format(parseISO(selectedFerias.quinzena2_fim), "dd/MM")}
+                    {format(parseISO(selectedFerias.quinzena1_fim), "dd/MM")}
+                    {selectedFerias.quinzena2_inicio && selectedFerias.quinzena2_fim && ` | 2ª: ${format(parseISO(selectedFerias.quinzena2_inicio), "dd/MM")} - ${format(parseISO(selectedFerias.quinzena2_fim), "dd/MM")}`}
                   </p>
                 </div>
               )}

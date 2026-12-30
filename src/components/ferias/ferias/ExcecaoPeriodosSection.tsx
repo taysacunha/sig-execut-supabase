@@ -55,7 +55,7 @@ const formatDateBR = (dateStr: string) => {
   try { return format(parseISO(dateStr), "dd/MM/yyyy", { locale: ptBR }); } catch { return dateStr; }
 };
 
-const calcEndDate = (startDate: string, dias: number): string => {
+export const calcEndDate = (startDate: string, dias: number): string => {
   if (!startDate || dias <= 0) return "";
   try {
     return format(addDays(parseISO(startDate), dias - 1), "yyyy-MM-dd");
@@ -65,7 +65,7 @@ const calcEndDate = (startDate: string, dias: number): string => {
 const genId = () => Math.random().toString(36).substring(2, 9);
 
 // Sub-component: renders a list of sub-periods with add/remove
-function SubPeriodosList({
+export function SubPeriodosList({
   periodos,
   onChange,
   totalDias,

@@ -1,3 +1,4 @@
+import { vendaADescontar } from "@/lib/feriasPeriodoUnico";
 import { intervalosVendaDividida } from "@/lib/feriasVendaIntervalos";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ export function SetoresSabadosTable({ year, month }: SetoresSabadosTableProps) {
           quinzena1_inicio, quinzena1_fim, quinzena2_inicio, quinzena2_fim,
           gozo_diferente, gozo_quinzena1_inicio, gozo_quinzena1_fim,
           gozo_quinzena2_inicio, gozo_quinzena2_fim,
-          gozo_flexivel, vender_dias, dias_vendidos, quinzena_venda, status,
+          gozo_flexivel, vender_dias, dias_vendidos, quinzena_venda, periodo_unico, status,
           colaborador:ferias_colaboradores!ferias_ferias_colaborador_id_fkey(nome, nome_exibicao, setor_titular_id)
         `)
         .in("status", ["aprovada", "em_gozo_q1", "q1_concluida", "em_gozo_q2", "concluida", "em_gozo"])
@@ -122,7 +123,7 @@ export function SetoresSabadosTable({ year, month }: SetoresSabadosTableProps) {
         if (f.gozo_quinzena2_inicio && f.gozo_quinzena2_fim)
           intervals.push({ start: parseISO(f.gozo_quinzena2_inicio), end: parseISO(f.gozo_quinzena2_fim) });
       } else {
-        const venda = f.vender_dias && f.dias_vendidos ? f.dias_vendidos : 0;
+        const venda = vendaADescontar(f, f.vender_dias && f.dias_vendidos ? f.dias_vendidos : 0);
         const qV = f.quinzena_venda || 1;
         const q1s = parseISO(f.quinzena1_inicio);
         let q1e = parseISO(f.quinzena1_fim);

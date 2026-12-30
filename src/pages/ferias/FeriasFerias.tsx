@@ -1,3 +1,4 @@
+import { vendaADescontar } from "@/lib/feriasPeriodoUnico";
 import { vendaContabilPorPeriodo } from "@/lib/feriasVenda";
 import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -83,6 +84,7 @@ interface FeriasRecord {
   vender_dias: boolean;
   dias_vendidos: number | null;
   quinzena_venda: number | null;
+  periodo_unico?: boolean | null;
   status: string;
   is_excecao: boolean;
   excecao_motivo: string | null;
@@ -756,7 +758,7 @@ export default function FeriasFerias() {
       pdf.text(f.periodo_aquisitivo_inicio && f.periodo_aquisitivo_fim ? formatPeriodo(f.periodo_aquisitivo_inicio, f.periodo_aquisitivo_fim) : "—", xPos + 2, yPos);
       xPos += colWidths[3];
       if (showP1) {
-        pdf.text(f._showQ1 ? calcAdjustedPeriodo(f.quinzena1_inicio, f.quinzena1_fim, vendP1) : "—", xPos + 2, yPos);
+        pdf.text(f._showQ1 ? calcAdjustedPeriodo(f.quinzena1_inicio, f.quinzena1_fim, vendaADescontar(f, vendP1)) : "—", xPos + 2, yPos);
         xPos += colWidths[4];
       }
       if (showP2) {
@@ -1117,7 +1119,7 @@ export default function FeriasFerias() {
                                       </div>
                                     )}
                                     {/* Gozo ajustado (ramo padrão, venda parcial) */}
-                                    {!isFlex && !isGozoDif && oficialIni && oficialFim && vendido > 0 && vendido < 15 && (
+                                    {!f.periodo_unico && !isFlex && !isGozoDif && oficialIni && oficialFim && vendido > 0 && vendido < 15 && (
                                       <div className="text-xs text-muted-foreground">
                                         Gozo: {calcAdjustedPeriodo(oficialIni, oficialFim, vendido)}
                                       </div>
@@ -1583,7 +1585,7 @@ export default function FeriasFerias() {
                             const diasVendTotal = f.vender_dias && f.dias_vendidos ? Math.min(f.dias_vendidos, 10) : 0;
                             const qVenda = resolveQuinzenaVenda(f);
                             const vendP1 = f.quinzena_venda === 3 ? 5 : qVenda === 1 ? diasVendTotal : 0;
-                            return <TableCell className="text-sm">{f._showQ1 ? calcAdjustedPeriodo(f.quinzena1_inicio, f.quinzena1_fim, vendP1) : "—"}</TableCell>;
+                            return <TableCell className="text-sm">{f._showQ1 ? calcAdjustedPeriodo(f.quinzena1_inicio, f.quinzena1_fim, vendaADescontar(f, vendP1)) : "—"}</TableCell>;
                           })()}
                           {(contadorPeriodoFilter === "all" || contadorPeriodoFilter === "2") && (() => {
                             const diasVendTotal = f.vender_dias && f.dias_vendidos ? Math.min(f.dias_vendidos, 10) : 0;

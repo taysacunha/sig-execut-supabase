@@ -178,3 +178,9 @@
 ## Motivo Compensação nos lançamentos de horas
 - [x] Substituir Atestado médico por Compensação na lista compartilhada e nas validações de lançamento/edição, sem alterar afastamentos ou cálculos.
 - [x] Validar lançamento/edição e recusa de atestado no banco com reversão dos dados, 304 testes aprovados e registro de 0,5h em /dev.
+
+## 30 dias direto em Padrão e em Exceção, com venda
+- [x] Permitir 30 dias direto em Padrão, venda de até 10 dias só no 1º período e gozo interno preservado em Exceção, mantendo as opções existentes.
+- [x] Não descontar a venda duas vezes na tabela, no contador, no calendário e nas folgas.
+- [x] 310 testes, teste do banco com dados revertidos e navegador com dados simulados aprovados.
+- [ ] Taysa/Germana: regravar o Anderson como Padrão com 10 dias vendidos — o cadastro real não foi alterado e a sessão externa não está disponível para meus testes.

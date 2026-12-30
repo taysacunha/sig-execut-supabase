@@ -108,7 +108,8 @@ export function FeriasViewDialog({ open, onOpenChange, ferias }: FeriasViewDialo
   };
 
   const { v1: vendaQ1, v2: vendaQ2 } = getVendaPorPeriodo();
-  const ajustarOficial = !isFlexivel && !ferias.gozo_diferente;
+  // No período único o término oficial já exclui os dias vendidos.
+  const ajustarOficial = !isFlexivel && !ferias.gozo_diferente && !ferias.periodo_unico;
 
   // Gozo real gravado nos campos planos (usado inclusive em cadastro padrão com venda)
   const gozoReal = (periodo: 1 | 2): { inicio: string; fim: string } | null => {
@@ -282,6 +283,8 @@ export function FeriasViewDialog({ open, onOpenChange, ferias }: FeriasViewDialo
                       </p>
                     )}
                   </>
+                ) : ferias.periodo_unico ? (
+                  <p className="text-sm text-muted-foreground">Não se aplica: 30 dias direto (período único)</p>
                 ) : (
                   <p className="text-sm text-amber-600 italic">Ainda não definido</p>
                 )}
