@@ -21,7 +21,7 @@
 - Phone lines read units, sectors and collaborators from the vacation system only through a permission-scoped lookup RPC; Despesas users must not need vacation-system access to fill those fields.
 
 ## Vacation single period
-- 30-day single-period vacations use `ferias_ferias.periodo_unico`, allowed as standard or justified exception, enforced by a database trigger (30 days minus up to 10 sold, no Q2); null Q2 alone must never be read as a single period. The official end already excludes sold days, so displays subtract sales only through `vendaADescontar` (`feriasPeriodoUnico`) to avoid discounting twice.
+- Use `periodo_unico`, never null Q2, for single periods: standard or justified exception, 30 minus up to 10 sold, no Q2. `vendaADescontar` prevents double sale deductions.
 
 ## Vacation internal movements
 - Keep advance vacation debts separate from official accountant records; shared acquisition balances and database triggers prevent reusing enjoyed days.
