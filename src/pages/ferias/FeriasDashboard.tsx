@@ -276,7 +276,7 @@ export default function FeriasDashboard() {
               return f.periodo_aquisitivo_inicio === periodoInicioStr && f.periodo_aquisitivo_fim === periodoFimStr;
             }
             const q1 = f.quinzena1_inicio;
-            return q1 >= periodoInicioStr && q1 < concessivoFimStr;
+            return q1 >= periodoFimStr && q1 < concessivoFimStr;
           });
 
           let diasGozados = 0;

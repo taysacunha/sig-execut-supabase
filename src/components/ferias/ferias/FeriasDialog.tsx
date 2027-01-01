@@ -1,4 +1,5 @@
 import { useFeriasAntecipacoes, useFeriasRetornos } from "@/hooks/ferias/useFeriasAntecipacoes";
+import { concessivoDoPeriodo, podeVincularPeriodo, selecionarPeriodoConcluido } from "@/lib/feriasPeriodoAquisitivo";
 import { diasGozoInterno, totalAntecipado } from "@/lib/feriasAntecipacoes";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useForm, type Resolver } from "react-hook-form";
@@ -693,6 +694,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   useEffect(() => {
     if (!open) return;
     isResettingRef.current = true;
+    setSelectedPeriodoKey(ferias?.periodo_aquisitivo_inicio && ferias?.periodo_aquisitivo_fim ? `${ferias.periodo_aquisitivo_inicio}|${ferias.periodo_aquisitivo_fim}` : "");
     if (ferias) {
       const hasFlexible = !!ferias.gozo_flexivel;
       const hasVenda = ferias.vender_dias && (ferias.dias_vendidos || 0) > 0;
@@ -1349,7 +1351,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   // Build acquisition periods for selected collaborator
   const periodosAquisitivos = useMemo(() => {
     if (!selectedColab?.data_admissao) return [];
-    const today = new Date();
+    const today = parseISO(q1Inicio || format(new Date(), "yyyy-MM-dd"));
     const admissao = parseISO(selectedColab.data_admissao);
     const anosDesde = Math.floor(differenceInDays(today, admissao) / 365);
     const maxP = Math.max(anosDesde + 1, 1);
@@ -1371,7 +1373,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
           return f.periodo_aquisitivo_inicio === inicioStr && f.periodo_aquisitivo_fim === fimStr;
         }
         const q1 = f.quinzena1_inicio;
-        return q1 >= inicioStr && q1 < format(concessivoFim, "yyyy-MM-dd");
+        return q1 >= fimStr && q1 < format(concessivoFim, "yyyy-MM-dd");
       });
 
       let diasUsados = 0;
@@ -1388,7 +1390,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       const saldo = Math.max(0, 30 - diasUsados - diasAntecipados - diasReservados);
       const inicioFmt = format(pInicio, "dd/MM/yyyy");
       const fimFmt = format(pFim, "dd/MM/yyyy");
-      const statusLabel = saldo === 0 ? "✓ Quitado" : concessivoFim <= today ? `⚠ Vencido (${saldo}d)` : `${saldo}d disponíveis`;
+      const statusLabel = saldo === 0 ? "Sem saldo" : concessivoFim <= today ? `⚠ Vencido (${saldo}d)` : `${saldo}d disponíveis`;
 
       result.push({
         inicio: inicioStr,
@@ -1398,36 +1400,22 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
       });
     }
     return result;
-  }, [selectedColab, colabAllFerias, colabQuitacoes, ferias, antecipacoes, retornos, selectedColabId]);
+  }, [selectedColab, colabAllFerias, colabQuitacoes, ferias, antecipacoes, retornos, selectedColabId, q1Inicio]);
 
-  // Auto-select period when collaborator or q1 changes
+  // Preserva uma escolha válida; ao alterar a data nunca seleciona um período em formação.
   useEffect(() => {
     if (isResettingRef.current) return;
-    if (ferias?.periodo_aquisitivo_inicio && ferias?.periodo_aquisitivo_fim) {
-      setSelectedPeriodoKey(`${ferias.periodo_aquisitivo_inicio}|${ferias.periodo_aquisitivo_fim}`);
-      return;
-    }
-    if (!selectedColab?.data_admissao || !q1Inicio || periodosAquisitivos.length === 0) {
-      setSelectedPeriodoKey("");
-      return;
-    }
-    // Auto-detect based on q1Inicio
-    try {
-      const admissao = parseISO(selectedColab.data_admissao);
-      const feriasDate = parseISO(q1Inicio);
-      const feriasYear = feriasDate.getFullYear();
-      const admDay = admissao.getDate();
-      const admMonth = admissao.getMonth();
-      let startYear = feriasYear;
-      const cycleStart = new Date(startYear, admMonth, admDay);
-      if (cycleStart > feriasDate) startYear--;
-      const inicio = format(new Date(startYear, admMonth, admDay), "yyyy-MM-dd");
-      const fimDate = new Date(startYear + 1, admMonth, admDay);
-      const fim = format(fimDate, "yyyy-MM-dd");
-      const match = periodosAquisitivos.find(p => p.inicio === inicio && p.fim === fim);
-      if (match) setSelectedPeriodoKey(`${match.inicio}|${match.fim}`);
-    } catch { /* ignore */ }
-  }, [q1Inicio, selectedColab, periodosAquisitivos]);
+    setSelectedPeriodoKey(atual => {
+      const escolhido = periodosAquisitivos.find(p => `${p.inicio}|${p.fim}` === atual);
+      if (escolhido && podeVincularPeriodo(escolhido, q1Inicio)) return atual;
+      // Um vínculo histórico inválido aparece para revisão, mas não pode ser salvo.
+      const original = ferias?.periodo_aquisitivo_inicio && ferias?.periodo_aquisitivo_fim
+        ? `${ferias.periodo_aquisitivo_inicio}|${ferias.periodo_aquisitivo_fim}` : "";
+      if (original && atual === original && q1Inicio === ferias.quinzena1_inicio) return atual;
+      const devido = selecionarPeriodoConcluido(periodosAquisitivos, q1Inicio);
+      return devido ? `${devido.inicio}|${devido.fim}` : "";
+    });
+  }, [q1Inicio, selectedColabId, periodosAquisitivos, ferias]);
 
   const periodoAquisitivo = useMemo(() => {
     if (!selectedPeriodoKey) return null;
@@ -1635,6 +1623,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   // Save mutation
   const mutation = useMutation({
     mutationFn: async (data: FeriasFormData) => {
+      if (periodoAquisitivo && !podeVincularPeriodo(periodoAquisitivo, data.quinzena1_inicio)) throw new Error("O período concessivo ainda não começou. Escolha um período já concluído; antecipações são lançadas em Lançar Férias Antecipadas.");
       const { payload, gozoFlexivel } = buildPayloadCore(data);
       payload.q2_cancelado_em = q2Cancelado
         ? (ferias?.q2_cancelado ? ferias.q2_cancelado_em : new Date().toISOString())
@@ -1801,6 +1790,10 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   };
 
   const onSubmit = (data: FeriasFormData) => {
+    if (periodoAquisitivo && !podeVincularPeriodo(periodoAquisitivo, data.quinzena1_inicio)) {
+      toast.error("O período concessivo ainda não começou na data dessas férias. Escolha outro período; para gozo antecipado, use Lançar Férias Antecipadas.");
+      return;
+    }
     if (periodoUnico) {
       const erro = validarPeriodoUnico({ inicio: data.quinzena1_inicio, excecao: data.is_excecao, justificativa: data.excecao_justificativa, vende: unicoVende, diasVendidos: unicoDias, gozoInterno: retornoAtivo ? null : unicoGozo, diasInternosSalvos: unicoDiasSalvos });
       if (erro) { toast.error(erro); return; }
@@ -2130,7 +2123,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                   </CardHeader>
                   <CardContent>
                     <Select value={selectedPeriodoKey} onValueChange={setSelectedPeriodoKey}>
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="Período aquisitivo" className="h-auto min-h-10 text-left whitespace-normal">
                         <SelectValue placeholder="Selecione o período aquisitivo" />
                       </SelectTrigger>
                       <SelectContent>
@@ -2142,16 +2135,22 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
                            return p.saldo > 0;
                          })
                          .map(p => (
-                           <SelectItem key={`${p.inicio}|${p.fim}`} value={`${p.inicio}|${p.fim}`}>
-                             {p.label}
+                           <SelectItem key={`${p.inicio}|${p.fim}`} value={`${p.inicio}|${p.fim}`} disabled={!podeVincularPeriodo(p, q1Inicio)}>
+                             <span className="block">Aquisitivo: {p.label}</span>
+                             <span className="block text-xs text-muted-foreground">Concessivo: {formatDateBR(concessivoDoPeriodo(p).inicio)} a {formatDateBR(concessivoDoPeriodo(p).fim)}{!podeVincularPeriodo(p, q1Inicio) ? " — ainda não iniciou na data das férias" : ""}</span>
                            </SelectItem>
                          ))}
                       </SelectContent>
                     </Select>
-                    {periodoAquisitivo && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        O saldo exibido já desconta férias cadastradas e quitações manuais.
-                      </p>
+                    {periodoAquisitivo ? (
+                      <div className="mt-3 space-y-1 text-sm" data-testid="resumo-periodo-concessivo">
+                        <p><strong>Aquisitivo:</strong> {formatDateBR(periodoAquisitivo.inicio)} a {formatDateBR(periodoAquisitivo.fim)}</p>
+                        <p><strong>Concessivo:</strong> {formatDateBR(concessivoDoPeriodo(periodoAquisitivo).inicio)} a {formatDateBR(concessivoDoPeriodo(periodoAquisitivo).fim)}</p>
+                        {!podeVincularPeriodo(periodoAquisitivo, q1Inicio) && <Alert variant="destructive"><AlertTitle>Período concessivo ainda não iniciado</AlertTitle><AlertDescription>Este vínculo não pode ser salvo. Escolha um período já concluído. O gozo antecipado continua disponível em Lançar Férias Antecipadas.</AlertDescription></Alert>}
+                        <p className="text-xs text-muted-foreground">O saldo já desconta férias cadastradas, quitações e antecipações.</p>
+                      </div>
+                    ) : (
+                      <Alert className="mt-3"><AlertTitle>Selecione um período já concluído</AlertTitle><AlertDescription>Os períodos em formação ficam bloqueados pela data de início das férias. Se não houver saldo disponível, revise os vínculos ou use o fluxo de Férias Antecipadas para antecipar o gozo.</AlertDescription></Alert>
                     )}
                   </CardContent>
                 </Card>

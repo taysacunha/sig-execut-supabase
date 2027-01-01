@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { diasFeriasNovas, periodoAquisitivoDevido, usoPorColaborador } from "./feriasPeriodoAquisitivo";
+import { concessivoDoPeriodo, podeVincularPeriodo, selecionarPeriodoConcluido, diasFeriasNovas, periodoAquisitivoDevido, usoPorColaborador } from "./feriasPeriodoAquisitivo";
 
 describe("período aquisitivo das férias geradas", () => {
   it("usa o período já completo, com fim exclusivo", () => {
     expect(periodoAquisitivoDevido("2026-05-12", "2027-07-05", 30)).toEqual({ inicio: "2026-05-12", fim: "2027-05-12" });
     expect(periodoAquisitivoDevido("2010-12-01", "2027-06-01", 30)).toEqual({ inicio: "2025-12-01", fim: "2026-12-01" });
   });
-  it("pula o período já quitado por férias anteriores", () => {
-    expect(periodoAquisitivoDevido("2022-03-25", "2027-03-01", 30, { "2025-03-25": 30 })).toEqual({ inicio: "2026-03-25", fim: "2027-03-25" });
+  it("não avança para um período ainda em formação quando o anterior já está quitado", () => {
+    expect(periodoAquisitivoDevido("2022-03-25", "2027-03-01", 30, { "2025-03-25": 30 })).toBeNull();
   });
   it("dia antecipado deixa o período sem saldo para 30 dias: fica para escolha manual", () => {
     expect(periodoAquisitivoDevido("2026-06-23", "2027-07-05", 30, { "2026-06-23": 1 })).toBeNull();
@@ -33,5 +33,22 @@ describe("período aquisitivo das férias geradas", () => {
   it("férias novas contam 30 dias em 15 + 15 e em período único", () => {
     expect(diasFeriasNovas({ quinzena1_inicio: "2027-07-05", quinzena1_fim: "2027-07-19", quinzena2_inicio: "2027-10-25", quinzena2_fim: "2027-11-08" })).toBe(30);
     expect(diasFeriasNovas({ quinzena1_inicio: "2027-05-03", quinzena1_fim: "2027-06-01", quinzena2_inicio: "", quinzena2_fim: "", periodo_unico: true })).toBe(30);
+  });
+});
+
+describe("vínculo no cadastro comum", () => {
+  const anterior = { inicio: "2025-02-01", fim: "2026-02-01", saldo: 30 };
+  const emFormacao = { inicio: "2026-02-01", fim: "2027-02-01", saldo: 30 };
+  it("Pedro: mostra concessivo de 2026 a 2027 e nunca escolhe o aquisitivo em curso para férias de 2026", () => {
+    expect(concessivoDoPeriodo(anterior)).toEqual({ inicio: "2026-02-01", fim: "2027-01-31" });
+    expect(selecionarPeriodoConcluido([emFormacao, anterior], "2026-04-06")).toEqual(anterior);
+    expect(podeVincularPeriodo(emFormacao, "2026-04-06")).toBe(false);
+  });
+  it("libera exatamente no início do concessivo, não na véspera", () => {
+    expect(podeVincularPeriodo(emFormacao, "2027-02-01")).toBe(true);
+    expect(podeVincularPeriodo(emFormacao, "2027-01-31")).toBe(false);
+  });
+  it("sem saldo concluído, não escolhe um futuro nem um quitado", () => {
+    expect(selecionarPeriodoConcluido([{ ...anterior, saldo: 0 }, emFormacao], "2026-04-06")).toBeNull();
   });
 });

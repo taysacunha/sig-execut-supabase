@@ -109,7 +109,7 @@ function buildPeriodosAquisitivos(
           return f.periodo_aquisitivo_inicio === periodoInicioStr && f.periodo_aquisitivo_fim === periodoFimStr;
         }
         const q1 = f.quinzena1_inicio;
-        return q1 >= periodoInicioStr && q1 < format(concessivoFim, "yyyy-MM-dd");
+        return q1 >= periodoFimStr && q1 < format(concessivoFim, "yyyy-MM-dd");
       });
 
       let diasGozados = 0;

@@ -184,3 +184,9 @@
 - [x] Não descontar a venda duas vezes na tabela, no contador, no calendário e nas folgas.
 - [x] 310 testes, teste do banco com dados revertidos e navegador com dados simulados aprovados.
 - [ ] Taysa/Germana: regravar o Anderson como Padrão com 10 dias vendidos — o cadastro real não foi alterado e a sessão externa não está disponível para meus testes.
+
+## Período aquisitivo e concessivo no cadastro de férias
+- [ ] Exibir os dois períodos, bloquear vínculo antes do concessivo e corrigir a escolha do cadastro e gerador, preservando antecipações.
+- [ ] Corrigir 13 vínculos documentais de 2026 e sete de 2027 em cascata; conferir desligados e não mudar datas, vendas ou situação dos colaboradores.
+- [ ] Validar regras no navegador, testes e banco com reversão dos dados de teste; registrar em /dev.
+- [ ] Decisão da Taysa para Camily, Franklin, Jaqueline, Diego e Jesus: antecipação ou revisão de datas — não alterar automaticamente.

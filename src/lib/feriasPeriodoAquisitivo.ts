@@ -20,7 +20,7 @@ export function periodoAquisitivoDevido(admissao: string | null | undefined, ini
   if (!isValid(adm) || !isValid(ref)) return null;
   for (let n = 0; n < 80; n++) {
     const inicio = addYears(adm, n), fim = addYears(adm, n + 1);
-    if (inicio > ref) return null;
+    if (fim > ref) return null; // cadastro comum nunca antecipa o período em formação
     if (subDays(addYears(fim, 1), 1) < ref) continue; // concessão vencida
     const usados = uso[fmt(inicio)] || 0;
     if (usados >= DIREITO) continue; // período já quitado
@@ -64,4 +64,18 @@ export function usoPorColaborador(d: DadosUsoPeriodos, ignorarFeriasIds: string[
     if (f) somar(f.colaborador_id, f.periodo_aquisitivo_inicio, r.dias);
   }
   return uso;
+}
+
+/** O fim aquisitivo gravado é exclusivo: ele já é o início da concessão. */
+export function concessivoDoPeriodo(periodo: PeriodoAquisitivoRef) {
+  return { inicio: periodo.fim, fim: fmt(subDays(addYears(parseISO(periodo.fim), 1), 1)) };
+}
+
+export function podeVincularPeriodo(periodo: PeriodoAquisitivoRef, inicioFerias: string) {
+  return !!inicioFerias && isValid(parseISO(inicioFerias)) && isValid(parseISO(periodo.fim)) && inicioFerias >= periodo.fim;
+}
+
+/** Mais antigo com saldo e já concluído; os vencidos continuam passíveis de regularização. */
+export function selecionarPeriodoConcluido<T extends PeriodoAquisitivoRef & { saldo: number }>(periodos: T[], inicioFerias: string): T | null {
+  return [...periodos].sort((a, b) => a.inicio.localeCompare(b.inicio)).find(p => p.saldo > 0 && podeVincularPeriodo(p, inicioFerias)) || null;
 }
