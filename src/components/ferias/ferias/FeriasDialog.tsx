@@ -1373,7 +1373,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
           return f.periodo_aquisitivo_inicio === inicioStr && f.periodo_aquisitivo_fim === fimStr;
         }
         const q1 = f.quinzena1_inicio;
-        return q1 >= fimStr && q1 < format(concessivoFim, "yyyy-MM-dd");
+        return q1 >= inicioStr && q1 < format(concessivoFim, "yyyy-MM-dd");
       });
 
       let diasUsados = 0;
@@ -1408,7 +1408,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     setSelectedPeriodoKey(atual => {
       const escolhido = periodosAquisitivos.find(p => `${p.inicio}|${p.fim}` === atual);
       if (escolhido && podeVincularPeriodo(escolhido, q1Inicio)) return atual;
-      // Um vínculo histórico inválido aparece para revisão, mas não pode ser salvo.
+      // Um vínculo antigo fora da regra continua visível para revisão enquanto a data não muda.
       const original = ferias?.periodo_aquisitivo_inicio && ferias?.periodo_aquisitivo_fim
         ? `${ferias.periodo_aquisitivo_inicio}|${ferias.periodo_aquisitivo_fim}` : "";
       if (original && atual === original && q1Inicio === ferias.quinzena1_inicio) return atual;
@@ -1423,6 +1423,12 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
     if (!inicio || !fim) return null;
     return { inicio, fim };
   }, [selectedPeriodoKey]);
+
+  // Vínculo já gravado antes da regra e não alterado: fica sinalizado para revisão, sem travar outras edições.
+  const vinculoAntigoMantido = !!ferias && !!periodoAquisitivo
+    && periodoAquisitivo.inicio === ferias.periodo_aquisitivo_inicio && periodoAquisitivo.fim === ferias.periodo_aquisitivo_fim
+    && q1Inicio === ferias.quinzena1_inicio;
+  const periodoBloqueado = !!periodoAquisitivo && !!q1Inicio && !podeVincularPeriodo(periodoAquisitivo, q1Inicio) && !vinculoAntigoMantido;
 
   const formatDateBR = (dateStr: string) => {
     try { return format(parseISO(dateStr), "dd/MM/yyyy", { locale: ptBR }); } catch { return dateStr; }
@@ -1623,7 +1629,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   // Save mutation
   const mutation = useMutation({
     mutationFn: async (data: FeriasFormData) => {
-      if (periodoAquisitivo && !podeVincularPeriodo(periodoAquisitivo, data.quinzena1_inicio)) throw new Error("O período concessivo ainda não começou. Escolha um período já concluído; antecipações são lançadas em Lançar Férias Antecipadas.");
+      if (periodoBloqueado) throw new Error("O período concessivo ainda não começou. Escolha um período já concluído; antecipações são lançadas em Lançar Férias Antecipadas.");
       const { payload, gozoFlexivel } = buildPayloadCore(data);
       payload.q2_cancelado_em = q2Cancelado
         ? (ferias?.q2_cancelado ? ferias.q2_cancelado_em : new Date().toISOString())
@@ -1790,7 +1796,7 @@ export function FeriasDialog({ open, onOpenChange, ferias, anoReferencia, onSucc
   };
 
   const onSubmit = (data: FeriasFormData) => {
-    if (periodoAquisitivo && !podeVincularPeriodo(periodoAquisitivo, data.quinzena1_inicio)) {
+    if (periodoBloqueado) {
       toast.error("O período concessivo ainda não começou na data dessas férias. Escolha outro período; para gozo antecipado, use Lançar Férias Antecipadas.");
       return;
     }
